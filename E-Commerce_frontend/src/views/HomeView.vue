@@ -68,7 +68,6 @@ async function handleAddToWishlist(product) {
     <section class="section">
       <div class="section__header">
         <div>
-          <p class="eyebrow">{{ t('categories.all') }}</p>
           <h2>{{ t('categories.title') }}</h2>
           <p class="section__desc">{{ t('categories.subtitle') }}</p>
         </div>
@@ -104,8 +103,7 @@ async function handleAddToWishlist(product) {
     <section class="section">
       <div class="section__header">
         <div>
-          <p class="eyebrow">{{ t('home.featured') }}</p>
-          <h2>{{ t('home.featured') }}</h2>
+
         </div>
         <RouterLink class="button button--ghost" to="/products">{{ t('home.browse_all') }}</RouterLink>
       </div>

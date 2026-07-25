@@ -93,11 +93,16 @@ async function handleSubmit() {
     if (discount.value?.code) {
       payload.discount_code = discount.value.code;
     }
-    await api.post('/checkout', payload);
+    const { data } = await api.post('/checkout', payload);
     localStorage.removeItem('cart_discount');
     await clearCart();
     showConfirmModal.value = false;
-    await router.push({ name: 'orders' });
+    const orderId = data?.data?.id;
+    if (orderId) {
+      await router.push({ name: 'order-receipt', params: { id: orderId } });
+    } else {
+      await router.push({ name: 'orders' });
+    }
   } catch (error) {
     errorMessage.value = error.response?.data?.message ?? 'Unable to place order.';
     showConfirmModal.value = false;

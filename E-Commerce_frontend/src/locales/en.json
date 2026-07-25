@@ -135,6 +135,14 @@
   "product.back": "Back to Products",
 
   "footer.rights": "All rights reserved.",
+  "footer.description": "Your trusted online marketplace. Discover amazing products at unbeatable prices with fast delivery and excellent customer service.",
+  "footer.quick_links": "Quick Links",
+  "footer.contact": "Contact",
+  "footer.follow_us": "Follow Us",
+  "footer.newsletter": "Stay in touch",
+  "footer.newsletter_placeholder": "Your email address",
+  "footer.newsletter_btn": "Subscribe",
+  "footer.newsletter_hint": "Get updates on new products and exclusive offers.",
 
   "reports.title": "Reports",
   "reports.subtitle": "View sales performance, revenue breakdown, top customers and best-selling products.",

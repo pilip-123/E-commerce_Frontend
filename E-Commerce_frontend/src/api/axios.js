@@ -29,6 +29,10 @@ async function request(method, url, data = null, params = null) {
   const payload = await response.json().catch(() => ({}));
 
   if (!response.ok) {
+    if (response.status === 401) {
+      localStorage.removeItem('ecommerce_token');
+      window.location.href = '/#/login';
+    }
     const error = new Error(payload.message ?? 'Request failed.');
     error.response = { data: payload, status: response.status };
     throw error;

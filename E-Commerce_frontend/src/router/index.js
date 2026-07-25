@@ -12,6 +12,7 @@ import WishlistView from '../views/WishlistView.vue';
 import CartView from '../views/CartView.vue';
 import CheckoutView from '../views/CheckoutView.vue';
 import OrdersView from '../views/OrdersView.vue';
+import OrderReceiptView from '../views/OrderReceiptView.vue';
 import ProfileView from '../views/ProfileView.vue';
 import CategoriesView from '../views/CategoriesView.vue';
 import PromotionsView from '../views/PromotionsView.vue';
@@ -35,6 +36,7 @@ const routes = [
   { path: '/cart', name: 'cart', component: CartView, meta: { requiresAuth: true } },
   { path: '/checkout', name: 'checkout', component: CheckoutView, meta: { requiresAuth: true } },
   { path: '/orders', name: 'orders', component: OrdersView, meta: { requiresAuth: true } },
+  { path: '/orders/:id/receipt', name: 'order-receipt', component: OrderReceiptView, meta: { requiresAuth: true, layout: 'auth' } },
   { path: '/profile', name: 'profile', component: ProfileView, meta: { requiresAuth: true } },
 
   // Admin auth routes

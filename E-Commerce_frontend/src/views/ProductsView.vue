@@ -155,13 +155,7 @@ onUnmounted(() => {
           </button>
         </div>
       </form>
-      <div v-if="hasFilters" class="filter-bar__tags">
-        <span class="filter-tag" v-if="filters.search">"{{ filters.search }}" <button class="filter-tag__remove" @click="filters.search = ''; handleSubmit()">×</button></span>
-        <span class="filter-tag" v-if="filters.category_id">{{ productState.categories.find(c => c.id == filters.category_id)?.name }} <button class="filter-tag__remove" @click="filters.category_id = ''; handleSubmit()">×</button></span>
-        <span class="filter-tag" v-if="filters.min_price">${{ filters.min_price }}+ <button class="filter-tag__remove" @click="filters.min_price = ''; handleSubmit()">×</button></span>
-        <span class="filter-tag" v-if="filters.max_price">≤ ${{ filters.max_price }} <button class="filter-tag__remove" @click="filters.max_price = ''; handleSubmit()">×</button></span>
-        <button class="filter-bar__clear-all" @click="handleReset">{{ t('products.clear_all') }}</button>
-      </div>
+
     </section>
 
     <!-- Products Grid -->

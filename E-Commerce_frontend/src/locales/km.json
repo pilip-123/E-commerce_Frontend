@@ -133,5 +133,13 @@
   "product.quantity": "បរិមាណ",
   "product.back": "ត្រឡប់ទៅផលិតផល",
 
-  "footer.rights": "រក្សាសិទ្ធិគ្រប់យ៉ាង។"
+  "footer.rights": "រក្សាសិទ្ធិគ្រប់យ៉ាង។",
+  "footer.description": "ទីផ្សារអនឡាញដែលអ្នកអាចទុកចិត្តបាន។ ស្វែងរកផលិតផលអស្ចារ្យក្នុងតម្លៃដែលមិនអាចឈ្នះបាន ជាមួយនឹងការដឹកជញ្ជូនលឿន និងសេវាកម្មអតិថិជនដ៏ល្អឥតខ្ចោះ។",
+  "footer.quick_links": "តំណរភ្ជាប់រហ័ស",
+  "footer.contact": "ទំនាក់ទំនង",
+  "footer.follow_us": "តាមដានយើង",
+  "footer.newsletter": "ទទួលព័ត៌មាន",
+  "footer.newsletter_placeholder": "អាសយដ្ឋានអ៊ីមែលរបស់អ្នក",
+  "footer.newsletter_btn": "ជាវ",
+  "footer.newsletter_hint": "ទទួលបានការអាប់ដេតអំពីផលិតផលថ្មី និងការផ្តល់ជូនពិសេស។"
 }
