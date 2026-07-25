@@ -35,7 +35,7 @@ const totalOrders = computed(() => totalOrdersCount.value);
 async function loadOrders(page = 1) {
   loading.value = true;
   try {
-    const { data } = await api.get('/orders', { params: { page, per_page: 10 } });
+    const { data } = await api.get('/orders', { params: { page, per_page: 4 } });
     orders.value = data.data;
     currentPage.value = data.meta.current_page;
     lastPage.value = data.meta.last_page;
