@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, onUnmounted, reactive, ref } from 'vue';
+import { computed, onMounted, reactive, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import bannerImg from '@/components/images/Orange.jpg';
 import ProductCard from '@/components/ProductCard.vue';
@@ -71,15 +71,8 @@ async function handleAddToWishlist(product) {
   router.push({ name: 'wishlist' });
 }
 
-let refreshTimer;
-
 onMounted(async () => {
   await loadCatalog();
-  refreshTimer = setInterval(loadProducts, 30000);
-});
-
-onUnmounted(() => {
-  clearInterval(refreshTimer);
 });
 </script>
 

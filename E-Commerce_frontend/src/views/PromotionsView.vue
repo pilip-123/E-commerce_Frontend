@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, onUnmounted, reactive } from 'vue';
+import { computed, onMounted, reactive } from 'vue';
 import { useRouter } from 'vue-router';
 import bannerImg from '@/components/images/Pheech.jpg';
 import api from '@/api/axios';
@@ -73,15 +73,8 @@ const totalProducts = computed(() => state.promotions.reduce((sum, p) => sum + (
 
 const { t } = useLocale();
 
-let refreshTimer;
-
 onMounted(() => {
   fetchActivePromotions();
-  refreshTimer = setInterval(fetchActivePromotions, 30000);
-});
-
-onUnmounted(() => {
-  clearInterval(refreshTimer);
 });
 </script>
 

@@ -129,7 +129,7 @@ function formatDate(date) {
           <span class="price-save" v-if="savingsPercent">{{ t('general.save') }} {{ savingsPercent }}%</span>
         </div>
         <p class="detail__price" v-else>{{ formatCurrency(productState.product.price) }}</p>
-        <p class="detail__text">{{ productState.product.description }}</p>
+        <div class="detail__text rich-text" v-html="productState.product.description" />
 
         <div class="detail__meta">
           <span v-if="outOfStock" class="detail__meta--oos">{{ t('product.out_of_stock') }}</span>

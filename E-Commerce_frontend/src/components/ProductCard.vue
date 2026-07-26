@@ -45,7 +45,7 @@ const outOfStock = computed(() => !props.product?.stock || props.product.stock <
     <div class="product-card__body">
       <p class="product-card__category">{{ product?.category?.name ?? 'Category' }}</p>
       <h3 class="product-card__title">{{ product?.name ?? 'Product' }}</h3>
-      <p class="product-card__text">{{ product?.description ?? 'Ready to buy.' }}</p>
+      <div class="product-card__text rich-text" v-html="product?.description ?? 'Ready to buy.'" />
 
       <div class="product-card__meta">
         <template v-if="product?.has_discount">

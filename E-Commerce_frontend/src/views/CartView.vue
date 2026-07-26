@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, onUnmounted, reactive, ref } from 'vue';
+import { computed, onMounted, reactive, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import CartItem from '@/components/CartItem.vue';
 import ProductCard from '@/components/ProductCard.vue';
@@ -78,19 +78,9 @@ const promoProducts = computed(() => {
   return products;
 });
 
-let refreshTimer;
-
 onMounted(async () => {
   await fetchCart();
   await fetchPromotions();
-  refreshTimer = setInterval(() => {
-    fetchCart();
-    fetchPromotions();
-  }, 30000);
-});
-
-onUnmounted(() => {
-  clearInterval(refreshTimer);
 });
 
 async function fetchPromotions() {
