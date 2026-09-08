@@ -1,6 +1,6 @@
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue';
-import { useRouter } from 'vue-router';
+import { computed, onMounted, reactive, ref, watch } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
 import bannerImg from '@/components/images/Orange.jpg';
 import ProductCard from '@/components/ProductCard.vue';
 import { addToCart } from '@/stores/cart';
@@ -9,6 +9,7 @@ import { fetchCategories, fetchProducts, useProduct } from '@/stores/product';
 import { useAuth } from '@/stores/auth';
 import { useLocale } from '@/composables/useLocale';
 
+const route = useRoute();
 const router = useRouter();
 const productState = useProduct();
 const auth = useAuth();
@@ -16,7 +17,7 @@ const { t } = useLocale();
 
 const filters = reactive({
   search: '',
-  category_id: '',
+  category_id: route.query.category_id || '',
   min_price: '',
   max_price: '',
 });
@@ -42,6 +43,7 @@ async function loadCatalog() {
 }
 
 async function handleSubmit() {
+  syncQueryParams();
   await loadProducts();
 }
 
@@ -50,6 +52,7 @@ async function handleReset() {
   filters.category_id = '';
   filters.min_price = '';
   filters.max_price = '';
+  router.replace({ query: {} });
   await loadProducts(1);
 }
 
@@ -71,8 +74,32 @@ async function handleAddToWishlist(product) {
   router.push({ name: 'wishlist' });
 }
 
+// Sync URL query params when filters change
+function syncQueryParams() {
+  const query = {};
+  if (filters.search) query.search = filters.search;
+  if (filters.category_id) query.category_id = filters.category_id;
+  if (filters.min_price) query.min_price = filters.min_price;
+  if (filters.max_price) query.max_price = filters.max_price;
+  router.replace({ query });
+}
+
 onMounted(async () => {
   await loadCatalog();
+});
+
+// Re-read category_id from route when navigating back from another page
+watch(() => route.query.category_id, (val) => {
+  if (val && val !== filters.category_id) {
+    filters.category_id = val;
+    loadProducts(1);
+  }
+});
+
+// Auto-apply filter when category dropdown changes
+watch(() => filters.category_id, () => {
+  syncQueryParams();
+  loadProducts(1);
 });
 </script>
 

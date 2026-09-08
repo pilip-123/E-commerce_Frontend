@@ -30,6 +30,22 @@ const unratedItems = computed(() => {
   return props.order.items.filter(i => !i.hasReviewed);
 });
 
+// Keep reviews in sync with unratedItems so v-model never reads undefined
+watch(unratedItems, (items) => {
+  // Clean up stale entries for items no longer in the list
+  Object.keys(reviews).forEach(k => {
+    if (!items.some(item => String(item.product_id) === k)) {
+      delete reviews[k];
+    }
+  });
+  // Ensure every unrated item has a review entry
+  items.forEach(item => {
+    if (!reviews[item.product_id]) {
+      reviews[item.product_id] = { rating: 0, comment: '' };
+    }
+  });
+}, { immediate: true });
+
 function setRating(productId, rating) {
   if (reviews[productId]) {
     reviews[productId].rating = rating;

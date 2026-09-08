@@ -244,19 +244,10 @@ const outOfStock = computed(() => !props.product?.stock || props.product.stock <
   box-shadow: none;
 }
 
-.btn-icon--cart {
-  background: linear-gradient(135deg, #22c55e, #16a34a);
-  color: #fff;
-  border-color: transparent;
-  box-shadow: 0 4px 14px -4px rgba(34, 197, 94, 0.4);
-}
-
 .btn-icon--cart:hover {
-  opacity: 0.92;
-  color: #fff;
-  border-color: transparent;
-  transform: translateY(-2px);
-  box-shadow: 0 8px 24px -4px rgba(34, 197, 94, 0.5);
+  background: rgba(34, 197, 94, 0.08);
+  color: #22c55e;
+  border-color: #22c55e;
 }
 
 .btn-icon--wish:hover {

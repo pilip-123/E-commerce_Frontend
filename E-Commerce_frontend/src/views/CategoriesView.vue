@@ -37,7 +37,7 @@ onMounted(() => loadCategories(1));
       </div>
       <div class="cat-header__stats">
         <div class="cat-stat">
-          <span class="cat-stat__value">{{ productState.categories.length }}</span>
+          <span class="cat-stat__value">{{ cm().total }}</span>
           <span class="cat-stat__label">{{ t('categories.count') }}</span>
         </div>
         <div class="cat-stat">
