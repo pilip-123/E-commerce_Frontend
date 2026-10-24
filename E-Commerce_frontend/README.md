@@ -25,6 +25,8 @@ See [Vite Configuration Reference](https://vite.dev/config/).
 npm install
 ```
 
+Copy `.env.example` to `.env` and set `VITE_API_BASE_URL` to the running Laravel API URL (default: `http://127.0.0.1:8000/api`). Start the backend separately; see the repository root `README.md` for both application startup steps.
+
 ### Compile and Hot-Reload for Development
 
 ```sh
