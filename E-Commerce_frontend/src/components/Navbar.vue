@@ -155,6 +155,7 @@ async function handleLogout() {
 
 <style scoped>
 .site-header {
+  width: 100%;
   position: sticky;
   top: 0;
   z-index: 50;
@@ -166,6 +167,7 @@ async function handleLogout() {
   display: flex;
   align-items: center;
   gap: 24px;
+  width: 100%;
   max-width: 1280px;
   margin: 0 auto;
   padding: 0 24px;
@@ -517,7 +519,7 @@ async function handleLogout() {
   .nav-mobile {
     display: block;
     position: fixed;
-    top: 56px;
+    top: 60px;
     right: 12px;
     width: min(280px, 80vw);
     flex-direction: column;
