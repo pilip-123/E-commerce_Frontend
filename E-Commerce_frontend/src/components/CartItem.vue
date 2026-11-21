@@ -8,10 +8,7 @@ const props = defineProps({
 
 const emit = defineEmits(['increase', 'decrease', 'remove']);
 
-const effectivePrice = computed(() => {
-  return props.item?.product?.discount_price ?? props.item?.product?.price ?? 0;
-});
-
+const effectivePrice = computed(() => props.item?.product?.discount_price ?? props.item?.product?.price ?? 0);
 const subtotal = computed(() => effectivePrice.value * (props.item?.quantity ?? 1));
 
 const discountLabel = computed(() => {
@@ -21,169 +18,110 @@ const discountLabel = computed(() => {
 </script>
 
 <template>
-  <article class="line-item">
-    <div class="line-item__image-wrap">
-      <img v-if="item?.product?.image" :src="item.product.image" :alt="item.product.name" class="line-item__image" loading="lazy">
-      <span v-if="discountLabel" class="line-item__badge">{{ discountLabel }}</span>
+  <article class="ci">
+    <RouterLink :to="{ name: 'product-detail', params: { id: item?.product?.id } }" class="ci__media">
+      <img v-if="item?.product?.image" :src="item.product.image" :alt="item.product.name" loading="lazy">
+      <span v-else>🛍️</span>
+      <em v-if="discountLabel">{{ discountLabel }}</em>
+    </RouterLink>
+
+    <div class="ci__info">
+      <span class="ci__cat">{{ item?.product?.category?.name ?? 'Product' }}</span>
+      <RouterLink :to="{ name: 'product-detail', params: { id: item?.product?.id } }" class="ci__name">
+        {{ item?.product?.name ?? 'Cart item' }}
+      </RouterLink>
+      <p class="ci__price">
+        <strong :class="{ sale: item?.product?.has_discount }">{{ formatCurrency(effectivePrice) }}</strong>
+        <s v-if="item?.product?.has_discount">{{ formatCurrency(item?.product?.price) }}</s>
+        <span>each</span>
+      </p>
     </div>
-    <div class="line-item__body">
-      <div>
-        <h3>{{ item?.product?.name ?? 'Cart Item' }}</h3>
-        <p v-if="item?.product?.has_discount" class="line-item__price">
-          <s class="text-muted">{{ formatCurrency(item?.product?.price) }}</s>
-          <strong class="text-danger ms-1">{{ formatCurrency(effectivePrice) }}</strong>
-        </p>
-        <p v-else>{{ formatCurrency(effectivePrice) }}</p>
-      </div>
-      <div class="line-item__right">
-        <div class="line-item__controls">
-          <button class="qty-btn" type="button" @click="emit('decrease', item)" title="Decrease">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="16" height="16"><line x1="5" y1="12" x2="19" y2="12" /></svg>
-          </button>
-          <span>{{ item?.quantity ?? 1 }}</span>
-          <button class="qty-btn" type="button" @click="emit('increase', item)" title="Increase">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="16" height="16"><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></svg>
-          </button>
-          <button class="delete-btn" type="button" @click="emit('remove', item)" title="Remove">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="16" height="16">
-              <polyline points="3 6 5 6 21 6" /><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
-            </svg>
-          </button>
-        </div>
-        <strong class="line-item__subtotal">{{ formatCurrency(subtotal) }}</strong>
-      </div>
+
+    <div class="ci__qty">
+      <button type="button" :aria-label="item?.quantity <= 1 ? 'Remove' : 'Decrease'" @click="emit('decrease', item)">
+        <AppIcon :name="item?.quantity <= 1 ? 'trash' : 'minus'" :size="15" />
+      </button>
+      <strong>{{ item?.quantity ?? 1 }}</strong>
+      <button type="button" aria-label="Increase" @click="emit('increase', item)"><AppIcon name="plus" :size="15" /></button>
+    </div>
+
+    <div class="ci__total">
+      <strong>{{ formatCurrency(subtotal) }}</strong>
+      <button type="button" class="icon-btn icon-btn--sm icon-btn--danger" aria-label="Remove from cart" data-tip="Remove" @click="emit('remove', item)"><AppIcon name="trash" :size="15" /></button>
     </div>
   </article>
 </template>
 
 <style scoped>
-.line-item__image-wrap {
+.ci {
+  display: grid;
+  grid-template-columns: 92px 1fr auto auto;
+  align-items: center;
+  gap: 18px;
+  padding: 14px 18px 14px 14px;
+  border-radius: var(--radius-lg);
+  background: #fff;
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-xs);
+  transition: box-shadow 0.25s var(--ease), border-color 0.25s ease, transform 0.25s var(--ease);
+  animation: fadeUp 0.35s var(--ease) both;
+}
+.ci:hover { border-color: var(--brand-200); box-shadow: var(--shadow-sm); }
+
+.ci__media {
   position: relative;
-  flex-shrink: 0;
-  border-radius: 18px;
+  display: grid;
+  place-items: center;
+  width: 92px;
+  height: 92px;
   overflow: hidden;
+  border-radius: 16px;
+  background: var(--brand-50);
+  font-size: 2rem;
 }
+.ci__media img { width: 100%; height: 100%; object-fit: cover; transition: transform 0.4s var(--ease); }
+.ci:hover .ci__media img { transform: scale(1.06); }
+.ci__media em { position: absolute; top: 6px; left: 6px; padding: 2px 7px; border-radius: 8px; background: var(--coral); color: #fff; font-style: normal; font-size: 0.7rem; font-weight: 800; }
 
-.line-item__badge {
-  position: absolute;
-  top: 8px;
-  left: 8px;
-  background: linear-gradient(135deg, #dc2626, #b91c1c);
-  color: #fff;
-  font-size: 0.65rem;
-  font-weight: 800;
-  padding: 3px 8px;
-  border-radius: 6px;
-  line-height: 1;
-  box-shadow: 0 2px 8px rgba(220, 38, 38, 0.35);
-  z-index: 1;
-}
+.ci__info { display: grid; gap: 2px; min-width: 0; }
+.ci__cat { font-size: 0.68rem; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: var(--brand-600); }
+.ci__name { font-size: 1.02rem; font-weight: 750; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ci__name:hover { color: var(--brand-700); }
+.ci__price { display: flex; align-items: baseline; gap: 8px; margin: 4px 0 0; font-size: 0.88rem; }
+.ci__price strong { color: var(--ink); }
+.ci__price strong.sale { color: #e11d48; }
+.ci__price s { color: var(--stone-400); font-size: 0.8rem; }
+.ci__price span { color: var(--muted); font-size: 0.78rem; }
 
-.line-item__price {
-  margin: 0;
-}
-
-.line-item__right {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 8px;
-}
-
-.line-item__subtotal {
-  font-size: 1rem;
-  white-space: nowrap;
+.ci__qty { display: flex; align-items: center; gap: 4px; padding: 4px; border-radius: var(--radius-pill); background: var(--stone-100); }
+.ci__qty button {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+  color: var(--ink);
+  font-size: 1.1rem;
   font-weight: 700;
-  color: var(--text);
-}
-
-.qty-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 24px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  background: transparent;
-  color: var(--muted);
   cursor: pointer;
-  transition: background 0.2s, color 0.2s, border-color 0.2s;
+  box-shadow: var(--shadow-xs);
+  transition: background 0.2s ease, color 0.2s ease, transform 0.15s var(--ease);
 }
+.ci__qty button:hover { background: var(--ink); color: #fff; }
+.ci__qty button:active { transform: scale(0.9); }
+.ci__qty strong { min-width: 30px; text-align: center; font-size: 0.98rem; }
 
-.qty-btn:hover {
-  background: var(--accent-soft);
-  color: var(--accent);
-  border-color: var(--accent);
-}
-
-.qty-btn:active {
-  transform: scale(0.95);
-}
-
-.delete-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 24px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  background: transparent;
-  color: #ef4444;
-  cursor: pointer;
-  transition: background 0.2s, border-color 0.2s;
-}
-
-.delete-btn:hover {
-  background: rgba(239, 68, 68, 0.08);
-  border-color: #ef4444;
-}
-
-.delete-btn:active {
-  transform: scale(0.95);
-}
+.ci__total { display: flex; align-items: center; justify-content: flex-end; gap: 10px; min-width: 120px; }
+.ci__total strong { font-size: 1.12rem; font-weight: 800; letter-spacing: -0.02em; }
+.ci__remove { padding: 0; border: 0; background: none; color: var(--stone-400); font-size: 0.78rem; font-weight: 700; cursor: pointer; }
+.ci__remove:hover { color: #dc2626; text-decoration: underline; }
 
 @media (max-width: 640px) {
-  .line-item__image {
-    height: 70px !important;
-    border-radius: 12px;
-  }
-
-  .line-item__image-wrap {
-    border-radius: 14px;
-  }
-
-  .line-item__body h3 {
-    font-size: 0.85rem;
-    line-height: 1.3;
-  }
-
-  .line-item__body p {
-    font-size: 0.8rem;
-    margin-top: 4px;
-  }
-
-  .line-item__right {
-    flex-direction: row;
-    align-items: center;
-    justify-content: space-between;
-    width: 100%;
-    gap: 6px;
-  }
-
-  .line-item__subtotal {
-    font-size: 0.88rem;
-  }
-
-  .qty-btn {
-    width: 36px;
-    height: 32px;
-  }
-
-  .delete-btn {
-    width: 36px;
-    height: 32px;
-  }
+  .ci { grid-template-columns: 72px 1fr; gap: 12px; padding: 12px; }
+  .ci__media { width: 72px; height: 72px; grid-row: span 2; }
+  .ci__qty { justify-self: start; }
+  .ci__total { grid-column: 2; justify-content: space-between; min-width: 0; }
 }
 </style>

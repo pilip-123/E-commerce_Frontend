@@ -1,7 +1,6 @@
 <script setup>
 import { computed, onMounted, reactive } from 'vue';
 import { useRouter } from 'vue-router';
-import bannerImg from '@/components/images/Pheech.jpg';
 import api from '@/api/axios';
 import { addToCart } from '@/stores/cart';
 import { addToWishlist } from '@/stores/wishlist';
@@ -68,6 +67,18 @@ function daysRemaining(endDate) {
   return `${days} days left`;
 }
 
+function daysLeftNumber(endDate) {
+  return Math.ceil((new Date(endDate) - new Date()) / (1000 * 60 * 60 * 24));
+}
+
+function endsOn(endDate) {
+  return endDate ? new Date(endDate).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : '';
+}
+
+const biggestDeal = computed(() => state.promotions
+  .filter((p) => p.discount_type === 'percentage')
+  .reduce((max, p) => Math.max(max, Number(p.discount_value) || 0), 0));
+
 const totalPromotions = computed(() => state.promotions.length);
 const totalProducts = computed(() => state.promotions.reduce((sum, p) => sum + (p.products?.length ?? 0), 0));
 
@@ -80,61 +91,43 @@ onMounted(() => {
 
 <template>
   <div class="page">
-    <!-- Page Banner -->
-    <section class="page-banner">
-      <img class="page-banner__img" :src="bannerImg" alt="">
-      <div class="page-banner__overlay" />
-      <div class="page-banner__inner">
-        <p class="page-banner__eyebrow">{{ t('promotions.title') }}</p>
-        <h1 class="page-banner__title">{{ t('promotions.title') }}</h1>
-        <p class="page-banner__lead">{{ t('promotions.empty') }}</p>
+    <section class="page-hero page-hero--deals">
+      <div>
+        <span class="eyebrow">🔥 {{ t('promotions.title') }}</span>
+        <h1>Deals worth grabbing</h1>
+        <p>Limited-time discounts on selected products. Prices below already include the discount.</p>
+      </div>
+      <div class="page-hero__stats">
+        <div class="page-hero__stat"><strong>{{ totalPromotions }}</strong><span>Active deals</span></div>
+        <div class="page-hero__stat"><strong>{{ totalProducts }}</strong><span>{{ t('products.title') }}</span></div>
+        <div v-if="biggestDeal" class="page-hero__stat"><strong>{{ biggestDeal }}%</strong><span>Max off</span></div>
       </div>
     </section>
 
-    <section class="promo-header">
-      <div class="promo-header__content">
-        <p class="eyebrow">{{ t('promotions.title') }}</p>
-        <h1>{{ t('promotions.title') }}</h1>
-        <p class="promo-header__lead">{{ t('promotions.empty') }}</p>
-      </div>
-      <div class="promo-header__stats">
-        <div class="promo-stat">
-          <span class="promo-stat__value">{{ totalPromotions }}</span>
-          <span class="promo-stat__label">{{ t('promotions.title') }}</span>
-        </div>
-        <div class="promo-stat">
-          <span class="promo-stat__value">{{ totalProducts }}</span>
-          <span class="promo-stat__label">{{ t('products.title') }}</span>
-        </div>
-      </div>
-    </section>
-
-    <section v-if="state.loading" class="section">
-      <div class="promo-status">
-        <div class="spinner" />
-        <p>{{ t('general.loading') }}</p>
-      </div>
+    <section v-if="state.loading" class="stack">
+      <div v-for="n in 2" :key="n" class="skeleton" style="height: 220px; border-radius: 28px;" />
     </section>
 
     <template v-else-if="state.promotions.length">
-      <section v-for="promotion in state.promotions" :key="promotion.id" class="promo-section">
-        <div class="promo-section__head">
-          <div class="promo-section__head-left">
-            <span class="promo-tag" :class="promotion.discount_type === 'percentage' ? 'promo-tag--pct' : 'promo-tag--fixed'">
-              {{ discountLabel(promotion) }}
-            </span>
-            <div>
-              <h2 class="promo-section__title">{{ promotion.name }}</h2>
-              <p class="promo-section__meta">
-                <span class="promo-section__count">{{ promotion.products?.length ?? 0 }} {{ t('products.title') }}</span>
-                <span class="promo-section__divider">·</span>
-                <span class="promo-section__expiry">{{ daysRemaining(promotion.end_date) }}</span>
-              </p>
-            </div>
+      <section v-for="(promotion, i) in state.promotions" :key="promotion.id" class="deal reveal" :class="`reveal-${(i % 5) + 1}`">
+        <div class="ticket" :class="promotion.discount_type === 'percentage' ? 'ticket--pct' : 'ticket--fixed'">
+          <div class="ticket__value">
+            <strong>{{ discountLabel(promotion) }}</strong>
+            <span>{{ promotion.discount_type === 'percentage' ? 'off' : 'off each' }}</span>
           </div>
-          <RouterLink class="promo-section__link" :to="{ name: 'products', query: { category_id: undefined } }">{{ t('general.view') }}</RouterLink>
+          <div class="ticket__body">
+            <div class="ticket__tags">
+              <span class="tag" :class="daysLeftNumber(promotion.end_date) <= 3 ? 'tag--coral' : 'tag--sun'">
+                <AppIcon name="info" :size="13" /> {{ daysRemaining(promotion.end_date) }}
+              </span>
+              <span class="tag tag--muted">{{ promotion.products?.length ?? 0 }} {{ t('products.title').toLowerCase() }}</span>
+            </div>
+            <h2>{{ promotion.name }}</h2>
+            <p v-if="promotion.description">{{ promotion.description }}</p>
+            <small v-if="promotion.end_date">{{ t('promotions.valid_until') }} {{ endsOn(promotion.end_date) }}</small>
+          </div>
+          <span class="ticket__art" aria-hidden="true">{{ daysLeftNumber(promotion.end_date) <= 3 ? '⚡' : '🏷️' }}</span>
         </div>
-        <p v-if="promotion.description" class="promo-section__desc">{{ promotion.description }}</p>
 
         <div v-if="promotion.products?.length" class="grid-products">
           <ProductCard
@@ -145,299 +138,78 @@ onMounted(() => {
             @add-to-wishlist="handleAddToWishlist"
           />
         </div>
-        <div v-else class="promo-section__empty">
-          <p>{{ t('promotions.empty') }}</p>
+        <div v-else class="empty-state">
+          <p>No products are attached to this deal yet.</p>
         </div>
       </section>
     </template>
 
-    <section v-else class="section">
-      <div class="promo-empty">
-        <svg class="promo-empty__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z" /><line x1="7" y1="7" x2="7.01" y2="7" />
-        </svg>
-        <p class="promo-empty__title">{{ t('promotions.empty') }}</p>
-        <p class="promo-empty__sub">{{ t('promotions.empty') }}</p>
-      </div>
+    <section v-else class="empty-state">
+      <span class="empty-state__icon">🏷️</span>
+      <h3>{{ t('promotions.empty') }}</h3>
+      <p>Check back soon — new deals are added regularly.</p>
+      <RouterLink class="button" to="/products"><AppIcon name="bag" /> Browse {{ t('nav.products').toLowerCase() }}</RouterLink>
     </section>
   </div>
 </template>
 
 <style scoped>
-/* ─── Page Banner ─── */
-.page-banner {
+.page-hero--deals {
+  background:
+    radial-gradient(500px 240px at 100% 0%, rgba(251, 191, 36, 0.45), transparent 60%),
+    radial-gradient(500px 240px at 0% 120%, rgba(242, 84, 91, 0.35), transparent 60%),
+    linear-gradient(135deg, #3b0a14, #9f1239 55%, #e11d48);
+}
+.page-hero--deals .eyebrow { color: #fecdd3; }
+
+.deal { display: grid; gap: 18px; }
+
+.ticket {
   position: relative;
-  width: 100vw;
-  margin-left: calc(-50vw + 50%);
-  margin-top: -32px;
+  display: grid;
+  grid-template-columns: 180px 1fr auto;
+  align-items: center;
   overflow: hidden;
-  height: 60vh;
-  min-height: 400px;
-  max-height: 700px;
-}
-
-.page-banner__img {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.page-banner__overlay {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(135deg, rgba(6, 78, 59, 0.65) 0%, rgba(22, 163, 74, 0.45) 100%);
-  z-index: 1;
-}
-
-.page-banner__inner {
-  position: relative;
-  display: grid;
-  place-items: center;
-  align-content: center;
-  width: min(var(--content-width), calc(100% - 32px));
-  margin: 0 auto;
-  text-align: center;
-  z-index: 2;
-  height: 100%;
-}
-
-.page-banner__eyebrow {
-  display: inline-block;
-  margin: 0;
-  padding: 6px 16px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.1);
-  backdrop-filter: blur(4px);
-  color: rgba(255, 255, 255, 0.8);
-  font-size: 0.78rem;
-  font-weight: 600;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-}
-
-.page-banner__title {
-  margin: 16px 0 0;
-  font-size: clamp(2rem, 4.5vw, 3.5rem);
-  font-weight: 900;
-  line-height: 1.08;
-  color: #fff;
-  letter-spacing: -0.02em;
-}
-
-.page-banner__lead {
-  margin: 14px auto 0;
-  max-width: 58ch;
-  color: rgba(255, 255, 255, 0.75);
-  font-size: 1.08rem;
-  line-height: 1.65;
-}
-
-@media (max-width: 720px) {
-  .page-banner {
-    min-height: 300px;
-    margin-top: -24px;
-  }
-}
-
-/* ─── Header ─── */
-.promo-header {
-  display: grid;
-  grid-template-columns: 1.3fr 0.9fr;
-  gap: 24px;
-}
-
-.promo-header__content {
-  border: 1px solid var(--line);
   border-radius: var(--radius-xl);
-  background: var(--surface);
-  box-shadow: var(--shadow);
-  padding: 32px;
-}
-
-.promo-header__content h1 {
-  margin: 0;
-  font-size: clamp(2rem, 4vw, 3.8rem);
-  line-height: 1.02;
-}
-
-.promo-header__lead {
-  margin: 18px 0 0;
-  max-width: 56ch;
-  color: var(--muted);
-}
-
-.promo-header__stats {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 16px;
-  align-content: center;
-}
-
-.promo-stat {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  padding: 24px 18px;
+  background: #fff;
   border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
-  background: var(--accent-soft);
-  text-align: center;
+  box-shadow: var(--shadow-sm);
 }
-
-.promo-stat__value {
-  font-size: 1.8rem;
-  font-weight: 800;
-  color: #dc2626;
-}
-
-.promo-stat__label {
-  font-size: 0.72rem;
-  font-weight: 700;
-  color: var(--muted);
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-}
-
-/* ─── Loading ─── */
-.promo-status {
+.ticket__value {
+  position: relative;
+  align-self: stretch;
   display: grid;
-  place-items: center;
-  gap: 12px;
-  padding: 64px 0;
-  color: var(--muted);
-}
-
-/* ─── Promotion Section ─── */
-.promo-section {
-  margin-bottom: 36px;
-}
-
-.promo-section__head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  flex-wrap: wrap;
-  margin-bottom: 12px;
-}
-
-.promo-section__head-left {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-}
-
-.promo-tag {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 8px 16px;
-  border-radius: 10px;
-  font-size: 1.05rem;
-  font-weight: 800;
-  line-height: 1;
-  flex-shrink: 0;
-}
-
-.promo-tag--pct {
-  background: linear-gradient(135deg, #dc2626, #b91c1c);
+  place-content: center;
+  justify-items: center;
+  padding: 24px 12px;
   color: #fff;
-  box-shadow: 0 3px 12px rgba(220, 38, 38, 0.35);
+  background: linear-gradient(160deg, #fb7185, var(--coral));
 }
-
-.promo-tag--fixed {
-  background: linear-gradient(135deg, #ea580c, #c2410c);
-  color: #fff;
-  box-shadow: 0 3px 12px rgba(234, 88, 12, 0.35);
+.ticket--fixed .ticket__value { background: linear-gradient(160deg, #fbbf24, #f59e0b); color: #3b2300; }
+.ticket__value strong { font-size: 2.4rem; font-weight: 800; letter-spacing: -0.04em; line-height: 1; }
+.ticket__value span { font-size: 0.78rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.12em; opacity: 0.85; }
+/* Perforated edge between stub and body */
+.ticket__value::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: -7px;
+  width: 14px;
+  background: radial-gradient(circle at 7px 10px, #fff 6px, transparent 6.5px) 0 0 / 14px 20px repeat-y;
 }
+.ticket__body { display: grid; gap: 8px; padding: 22px 26px; }
+.ticket__tags { display: flex; gap: 8px; flex-wrap: wrap; }
+.ticket__body h2 { margin: 0; font-size: clamp(1.3rem, 2.4vw, 1.7rem); }
+.ticket__body p { margin: 0; color: var(--muted); max-width: 70ch; }
+.ticket__body small { color: var(--stone-400); font-weight: 600; }
+.ticket__art { padding-right: 28px; font-size: 3.6rem; transform: rotate(-12deg); }
 
-.promo-section__title {
-  margin: 0;
-  font-size: 1.25rem;
-}
-
-.promo-section__meta {
-  margin: 3px 0 0;
-  font-size: 0.8rem;
-  color: var(--muted);
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.promo-section__divider {
-  color: var(--line-strong);
-}
-
-.promo-section__expiry {
-  font-weight: 600;
-  color: #dc2626;
-}
-
-.promo-section__link {
-  font-size: 0.85rem;
-  font-weight: 700;
-  color: var(--accent);
-  text-decoration: none;
-  white-space: nowrap;
-}
-
-.promo-section__link:hover {
-  text-decoration: underline;
-}
-
-.promo-section__desc {
-  margin: 0 0 16px;
-  color: var(--muted);
-  font-size: 0.9rem;
-}
-
-.promo-section__empty {
-  padding: 24px;
-  text-align: center;
-  color: var(--muted);
-  border: 1px dashed var(--line-strong);
-  border-radius: var(--radius-lg);
-}
-
-
-
-/* ─── Empty ─── */
-.promo-empty {
-  display: grid;
-  place-items: center;
-  gap: 6px;
-  padding: 80px 24px;
-  text-align: center;
-}
-
-.promo-empty__icon {
-  width: 44px;
-  height: 44px;
-  color: var(--line-strong);
-  margin-bottom: 8px;
-}
-
-.promo-empty__title {
-  margin: 0;
-  font-weight: 700;
-  font-size: 1.1rem;
-  color: var(--text);
-}
-
-.promo-empty__sub {
-  margin: 0;
-  font-size: 0.85rem;
-  color: var(--muted);
-}
-
-@media (max-width: 1024px) {
-  .promo-header {
-    grid-template-columns: 1fr;
-  }
+@media (max-width: 680px) {
+  .ticket { grid-template-columns: 1fr; }
+  .ticket__value { padding: 18px; }
+  .ticket__value::after { display: none; }
+  .ticket__art { display: none; }
+  .ticket__body { padding: 18px; }
 }
 </style>

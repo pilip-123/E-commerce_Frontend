@@ -7,7 +7,8 @@ import WelcomeBanner from './components/WelcomeBanner.vue';
 
 const route = useRoute();
 const isAuthPage = computed(() => route.meta?.layout === 'auth');
-const hideBanner = computed(() => ['checkout', 'cart', 'orders', 'wishlist', 'products', 'product-detail', 'promotions', 'about', 'profile'].includes(route.name));
+// The big welcome hero belongs to the home page only; inner pages use a compact page-hero.
+const showBanner = computed(() => route.name === 'home');
 </script>
 
 <template>
@@ -15,13 +16,14 @@ const hideBanner = computed(() => ['checkout', 'cart', 'orders', 'wishlist', 'pr
     <RouterView />
   </template>
   <template v-else>
-    <div class="app-shell bg-white text-slate-900 min-h-screen flex flex-col">
+    <div class="app-shell min-h-screen flex flex-col">
       <Navbar />
-      <WelcomeBanner v-if="!hideBanner" />
-      <main class="app-shell__main flex-1">
-        <RouterView />
+      <WelcomeBanner v-if="showBanner" />
+      <main class="app-shell__main flex-1 w-full">
+        <RouterView :key="route.path" />
       </main>
       <Footer />
     </div>
   </template>
 </template>
+

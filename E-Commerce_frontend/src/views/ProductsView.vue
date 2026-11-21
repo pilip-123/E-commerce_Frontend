@@ -1,7 +1,6 @@
 <script setup>
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import bannerImg from '@/components/images/Orange.jpg';
 import ProductCard from '@/components/ProductCard.vue';
 import { addToCart } from '@/stores/cart';
 import { addToWishlist } from '@/stores/wishlist';
@@ -23,6 +22,30 @@ const filters = reactive({
 });
 
 const currentPage = ref(1);
+const sort = ref('featured');
+
+// Sorting is applied to the current page of results (the API returns them paginated).
+const sortedProducts = computed(() => {
+  const list = [...productState.products];
+  const price = (p) => Number(p.has_discount ? p.discount_price : p.price) || 0;
+  if (sort.value === 'price-asc') list.sort((a, b) => price(a) - price(b));
+  if (sort.value === 'price-desc') list.sort((a, b) => price(b) - price(a));
+  if (sort.value === 'name') list.sort((a, b) => String(a.name).localeCompare(String(b.name)));
+  if (sort.value === 'deals') list.sort((a, b) => Number(!!b.has_discount) - Number(!!a.has_discount));
+  return list;
+});
+
+const activeCategory = computed(() => productState.categories.find((c) => String(c.id) === String(filters.category_id)));
+
+function pickCategory(id) {
+  filters.category_id = filters.category_id === id ? '' : id;
+}
+
+async function clearOne(key) {
+  filters[key] = '';
+  syncQueryParams();
+  await loadProducts(1);
+}
 const hasFilters = computed(() => filters.search || filters.category_id || filters.min_price || filters.max_price);
 
 async function loadProducts(page = 1) {
@@ -104,91 +127,103 @@ watch(() => filters.category_id, () => {
 </script>
 
 <template>
-  <div class="page">
-    <!-- Page Banner -->
-    <section class="page-banner">
-      <img class="page-banner__img" :src="bannerImg" alt="">
-      <div class="page-banner__overlay" />
-      <div class="page-banner__inner">
-        <p class="page-banner__eyebrow">{{ t('products.catalog') }}</p>
-        <h1 class="page-banner__title">{{ t('products.title') }}</h1>
-        <p class="page-banner__lead">{{ t('products.subtitle') }}</p>
+  <div class="page catalog">
+    <!-- Hero -->
+    <section class="page-hero">
+      <div>
+        <span class="eyebrow">🛍️ {{ t('products.catalog') }}</span>
+        <h1>{{ activeCategory ? activeCategory.name : t('products.title') }}</h1>
+        <p>{{ t('products.subtitle') }}</p>
       </div>
-    </section>
-
-    <!-- Header -->
-    <section class="catalog-header">
-      <div class="catalog-header__content">
-        <p class="eyebrow">{{ t('products.catalog') }}</p>
-        <h1>{{ t('products.title') }}</h1>
-        <p class="catalog-header__lead">{{ t('products.subtitle') }}</p>
-      </div>
-      <div class="catalog-header__stats">
-        <div class="catalog-stat">
-          <span class="catalog-stat__value">{{ productState.meta.total }}</span>
-          <span class="catalog-stat__label">{{ t('products.count') }}</span>
+      <div class="page-hero__stats">
+        <div class="page-hero__stat">
+          <strong>{{ productState.meta.total }}</strong>
+          <span>{{ t('products.count') }}</span>
         </div>
-        <div class="catalog-stat">
-          <span class="catalog-stat__value">{{ productState.categories.length }}</span>
-          <span class="catalog-stat__label">Categories</span>
+        <div class="page-hero__stat">
+          <strong>{{ productState.categories.length }}</strong>
+          <span>{{ t('nav.categories') }}</span>
         </div>
       </div>
     </section>
 
-    <!-- Filters -->
-    <section class="filter-bar">
-      <form class="filter-bar__form" @submit.prevent="handleSubmit">
-        <div class="filter-bar__fields">
-          <div class="filter-field filter-field--search">
-            <svg class="filter-field__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="16" height="16">
-              <circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" />
-            </svg>
-            <input v-model="filters.search" class="filter-field__input" type="search" :placeholder="t('products.search_placeholder')">
-          </div>
-          <div class="filter-field">
-            <select v-model="filters.category_id" class="filter-field__input">
-              <option value="">{{ t('products.all_categories') }}</option>
-              <option v-for="category in productState.categories" :key="category.id" :value="category.id">
-                {{ category.name }}
-              </option>
-            </select>
-          </div>
-          <div class="filter-field filter-field--price">
-            <span class="filter-field__prefix">$</span>
-            <input v-model="filters.min_price" class="filter-field__input" type="number" step="0.01" :placeholder="t('products.min_price')">
-          </div>
-          <div class="filter-field filter-field--price">
-            <span class="filter-field__prefix">$</span>
-            <input v-model="filters.max_price" class="filter-field__input" type="number" step="0.01" :placeholder="t('products.max_price')">
-          </div>
-          <button class="filter-bar__btn filter-bar__btn--apply" type="submit">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="15" height="15">
-              <circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" />
-            </svg>
-            {{ t('products.search_btn') }}
+    <!-- Search + filters -->
+    <section class="toolbar">
+      <form class="toolbar__form" @submit.prevent="handleSubmit">
+        <label class="search">
+          <AppIcon name="search" :size="18" />
+          <input v-model="filters.search" type="search" :placeholder="t('products.search_placeholder')" aria-label="Search products">
+          <button class="icon-btn icon-btn--brand icon-btn--sm search__go" type="submit" :aria-label="t('products.search_btn')" :data-tip="t('products.search_btn')">
+            <AppIcon name="arrow-right" :size="16" />
           </button>
-          <button v-if="hasFilters" class="filter-bar__btn filter-bar__btn--clear" type="button" @click="handleReset">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="15" height="15">
-              <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
-            </svg>
-            {{ t('products.clear_btn') }}
-          </button>
+        </label>
+
+        <div class="price">
+          <span>$</span>
+          <input v-model="filters.min_price" type="number" step="0.01" min="0" :placeholder="t('products.min_price')" aria-label="Minimum price">
+          <i>–</i>
+          <span>$</span>
+          <input v-model="filters.max_price" type="number" step="0.01" min="0" :placeholder="t('products.max_price')" aria-label="Maximum price">
         </div>
+
       </form>
 
+      <div class="toolbar__row">
+        <div class="cats" role="group" aria-label="Categories">
+          <button class="chip" :class="{ 'chip--active': !filters.category_id }" type="button" @click="pickCategory('')">
+            ✨ {{ t('products.all_categories') }}
+          </button>
+          <button
+            v-for="category in productState.categories"
+            :key="category.id"
+            class="chip"
+            :class="{ 'chip--active': String(filters.category_id) === String(category.id) }"
+            type="button"
+            @click="pickCategory(category.id)"
+          >
+            {{ category.name }}
+            <span class="chip__count">{{ category.products_count ?? 0 }}</span>
+          </button>
+        </div>
+
+        <label class="sort">
+          <AppIcon name="sort" :size="16" />
+          <select v-model="sort" class="select">
+            <option value="featured">Featured</option>
+            <option value="deals">Deals first</option>
+            <option value="price-asc">Price: low → high</option>
+            <option value="price-desc">Price: high → low</option>
+            <option value="name">Name A → Z</option>
+          </select>
+        </label>
+      </div>
     </section>
 
-    <!-- Products Grid -->
+    <!-- Result summary -->
+    <div class="summary">
+      <p>
+        <strong>{{ productState.meta.total }}</strong> {{ t('products.count').toLowerCase() }}
+        <template v-if="hasFilters"> match your filters</template>
+      </p>
+      <div v-if="hasFilters" class="summary__pills">
+        <button v-if="filters.search" class="pill" type="button" @click="clearOne('search')">“{{ filters.search }}” ✕</button>
+        <button v-if="activeCategory" class="pill" type="button" @click="clearOne('category_id')">{{ activeCategory.name }} ✕</button>
+        <button v-if="filters.min_price" class="pill" type="button" @click="clearOne('min_price')">≥ ${{ filters.min_price }} ✕</button>
+        <button v-if="filters.max_price" class="pill" type="button" @click="clearOne('max_price')">≤ ${{ filters.max_price }} ✕</button>
+        <button class="icon-btn icon-btn--sm icon-btn--danger" type="button" :aria-label="t('products.clear_all')" :data-tip="t('products.clear_all')" @click="handleReset"><AppIcon name="refresh" :size="15" /></button>
+      </div>
+    </div>
+
+    <!-- Grid -->
     <section class="section">
-      <div v-if="productState.loading" class="products-status">
-        <div class="spinner" />
-        <p>{{ t('products.loading') }}</p>
+      <div v-if="productState.loading" class="grid-products">
+        <div v-for="n in 6" :key="n" class="skeleton" style="height: 360px; border-radius: 20px;" />
       </div>
 
       <template v-else>
-        <div v-if="productState.products.length" class="grid-products">
+        <div v-if="sortedProducts.length" class="grid-products">
           <ProductCard
-            v-for="product in productState.products"
+            v-for="product in sortedProducts"
             :key="product.id"
             :product="product"
             @add-to-cart="handleAddToCart"
@@ -196,29 +231,26 @@ watch(() => filters.category_id, () => {
           />
         </div>
 
-        <div v-else class="products-empty">
-          <svg class="products-empty__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="11" cy="11" r="8" />
-            <line x1="21" y1="21" x2="16.65" y2="16.65" />
-          </svg>
-          <p class="products-empty__title">{{ t('products.empty') }}</p>
-          <p class="products-empty__sub">{{ t('products.empty_hint') }}</p>
+        <div v-else class="empty-state">
+          <span class="empty-state__icon">🔎</span>
+          <h3>{{ t('products.empty') }}</h3>
+          <p>{{ t('products.empty_hint') }}</p>
+          <button v-if="hasFilters" class="icon-btn icon-btn--label" type="button" @click="handleReset"><AppIcon name="refresh" :size="16" /> {{ t('products.clear_all') }}</button>
         </div>
 
-        <nav v-if="productState.meta.last_page > 1" class="pagination">
-          <button class="pagination__btn" :disabled="currentPage <= 1" @click="goToPage(currentPage - 1)">
-            {{ t('products.prev') }}
-          </button>
-          <button
-            v-for="p in productState.meta.last_page"
-            :key="p"
-            class="pagination__page"
-            :class="{ 'pagination__page--active': p === currentPage }"
-            @click="goToPage(p)"
-          >{{ p }}</button>
-          <button class="pagination__btn" :disabled="currentPage >= productState.meta.last_page" @click="goToPage(currentPage + 1)">
-            {{ t('products.next') }}
-          </button>
+        <nav v-if="productState.meta.last_page > 1" class="pager" aria-label="Pagination">
+          <button class="icon-btn" :disabled="currentPage <= 1" :aria-label="t('products.prev')" :data-tip="t('products.prev')" @click="goToPage(currentPage - 1)"><AppIcon name="chevron-left" /></button>
+          <div class="pager__pages">
+            <button
+              v-for="p in productState.meta.last_page"
+              :key="p"
+              class="pager__page"
+              :class="{ 'is-active': p === currentPage }"
+              :aria-current="p === currentPage ? 'page' : undefined"
+              @click="goToPage(p)"
+            >{{ p }}</button>
+          </div>
+          <button class="icon-btn" :disabled="currentPage >= productState.meta.last_page" :aria-label="t('products.next')" :data-tip="t('products.next')" @click="goToPage(currentPage + 1)"><AppIcon name="chevron-right" /></button>
         </nav>
       </template>
     </section>
@@ -226,450 +258,105 @@ watch(() => filters.category_id, () => {
 </template>
 
 <style scoped>
-/* ─── Page Banner ─── */
-.page-banner {
-  position: relative;
-  width: 100vw;
-  margin-left: calc(-50vw + 50%);
-  margin-top: -32px;
-  overflow: hidden;
-  height: 60vh;
-  min-height: 400px;
-  max-height: 700px;
-}
+.catalog { gap: 22px; }
 
-.page-banner__img {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.page-banner__overlay {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(135deg, rgba(6, 78, 59, 0.65) 0%, rgba(22, 163, 74, 0.45) 100%);
-  z-index: 1;
-}
-
-.page-banner__inner {
-  position: relative;
+/* Toolbar */
+.toolbar {
+  position: sticky;
+  top: calc(var(--header-h) + 8px);
+  z-index: 20;
   display: grid;
-  place-items: center;
-  align-content: center;
-  width: min(var(--content-width), calc(100% - 32px));
-  margin: 0 auto;
-  text-align: center;
-  z-index: 2;
-  height: 100%;
-}
-
-.page-banner__eyebrow {
-  display: inline-block;
-  margin: 0;
-  padding: 6px 16px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.1);
-  backdrop-filter: blur(4px);
-  color: rgba(255, 255, 255, 0.8);
-  font-size: 0.78rem;
-  font-weight: 600;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-}
-
-.page-banner__title {
-  margin: 16px 0 0;
-  font-size: clamp(2rem, 4.5vw, 3.5rem);
-  font-weight: 900;
-  line-height: 1.08;
-  color: #fff;
-  letter-spacing: -0.02em;
-}
-
-.page-banner__lead {
-  margin: 14px auto 0;
-  max-width: 58ch;
-  color: rgba(255, 255, 255, 0.75);
-  font-size: 1.08rem;
-  line-height: 1.65;
-}
-
-@media (max-width: 720px) {
-  .page-banner {
-    min-height: 300px;
-    margin-top: -24px;
-  }
-}
-
-/* ─── Header ─── */
-.catalog-header {
-  display: grid;
-  grid-template-columns: 1.3fr 0.9fr;
-  gap: 24px;
-}
-
-.catalog-header__content {
-  border: 1px solid var(--line);
+  gap: 14px;
+  padding: 14px;
   border-radius: var(--radius-xl);
-  background: var(--surface);
-  box-shadow: var(--shadow);
-  padding: 32px;
-}
-
-.catalog-header__content h1 {
-  margin: 0;
-  font-size: clamp(2rem, 4vw, 3.8rem);
-  line-height: 1.02;
-}
-
-.catalog-header__lead {
-  margin: 18px 0 0;
-  max-width: 56ch;
-  color: var(--muted);
-}
-
-.catalog-header__stats {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 16px;
-  align-content: center;
-}
-
-.catalog-stat {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  padding: 24px 18px;
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(14px);
   border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
-  background: var(--accent-soft);
-  text-align: center;
+  box-shadow: var(--shadow-md);
 }
-
-.catalog-stat__value {
-  font-size: 1.6rem;
-  font-weight: 800;
-  color: var(--text);
-}
-
-.catalog-stat__label {
-  font-size: 0.72rem;
-  font-weight: 700;
-  color: var(--muted);
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-}
-
-/* ─── Filter Bar ─── */
-.filter-bar {
-  display: grid;
-  gap: 10px;
-}
-
-.filter-bar__form {
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
-  background: var(--surface-strong);
-  padding: 16px 18px;
-}
-
-.filter-bar__fields {
+.toolbar > * { min-width: 0; }
+.toolbar__form { display: flex; gap: 10px; flex-wrap: wrap; min-width: 0; }
+.search {
+  flex: 1 1 280px;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: 10px;
-}
-
-.filter-field {
-  position: relative;
-  flex: 1 1 160px;
-  min-width: 0;
-}
-
-.filter-field--search {
-  flex: 2 1 220px;
-}
-
-.filter-field--price {
-  flex: 0 1 100px;
-}
-
-.filter-field__icon {
-  position: absolute;
-  left: 11px;
-  top: 50%;
-  transform: translateY(-50%);
+  padding: 0 16px;
+  border-radius: var(--radius-pill);
+  background: var(--stone-100);
+  border: 1.5px solid transparent;
   color: var(--muted);
-  pointer-events: none;
+  transition: all 0.2s ease;
 }
-
-.filter-field__prefix {
-  position: absolute;
-  left: 11px;
-  top: 50%;
-  transform: translateY(-50%);
-  color: var(--muted);
-  font-size: 0.82rem;
-  font-weight: 600;
-  pointer-events: none;
-}
-
-.filter-field__input {
-  width: 100%;
-  padding: 8px 12px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--surface);
-  color: var(--text);
-  font-size: 0.85rem;
-  outline: none;
-  transition: border-color 0.15s, box-shadow 0.15s;
-}
-
-.filter-field--search .filter-field__input {
-  padding-left: 34px;
-}
-
-.filter-field--price .filter-field__input {
-  padding-left: 22px;
-}
-
-.filter-field__input:focus {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 15%, transparent);
-}
-
-.filter-field__input::placeholder {
-  color: var(--muted);
-}
-
-select.filter-field__input {
-  appearance: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%239ca3af' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
-  background-repeat: no-repeat;
-  background-position: right 10px center;
-  padding-right: 30px;
-  cursor: pointer;
-}
-
-.filter-bar__btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 8px 16px;
-  border: 0;
-  border-radius: 8px;
-  font-size: 0.82rem;
-  font-weight: 700;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: all 0.15s;
-}
-
-.filter-bar__btn--apply {
-  background: linear-gradient(135deg, #22c55e, #16a34a);
-  color: #fff;
-}
-
-.filter-bar__btn--apply:hover {
-  opacity: 0.9;
-  transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(34, 197, 94, 0.3);
-}
-
-.filter-bar__btn--clear {
-  background: transparent;
-  border: 1px solid var(--line);
-  color: var(--muted);
-}
-
-.filter-bar__btn--clear:hover {
-  background: var(--accent-soft);
-  color: var(--accent);
-  border-color: var(--accent);
-}
-
-/* ─── Filter Tags ─── */
-.filter-bar__tags {
+.search:focus-within { background: #fff; border-color: var(--brand-500); box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.14); color: var(--brand-700); }
+.search { padding-right: 6px; }
+.search__go { flex: none; }
+.search input { flex: 1; min-width: 0; height: 46px; border: 0; background: transparent; outline: none; color: var(--ink); font-size: 0.95rem; }
+.price {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  padding: 0 2px;
-}
-
-.filter-tag {
-  display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 4px 10px;
-  border-radius: 999px;
-  background: var(--accent-soft);
-  color: var(--accent);
-  font-size: 0.78rem;
-  font-weight: 600;
-}
-
-.filter-tag__remove {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 16px;
-  height: 16px;
-  border: 0;
-  border-radius: 50%;
-  background: transparent;
-  color: var(--accent);
-  font-size: 14px;
-  line-height: 1;
-  cursor: pointer;
-  padding: 0;
-  transition: background 0.15s;
-}
-
-.filter-tag__remove:hover {
-  background: rgba(0,0,0,0.1);
-}
-
-.filter-bar__clear-all {
-  background: none;
-  border: 0;
+  padding: 0 14px;
+  border-radius: var(--radius-pill);
+  background: var(--stone-100);
+  border: 1.5px solid transparent;
   color: var(--muted);
-  font-size: 0.78rem;
-  font-weight: 600;
+  font-weight: 700;
+}
+.price:focus-within { background: #fff; border-color: var(--brand-500); }
+.price input { width: 76px; height: 46px; border: 0; background: transparent; outline: none; color: var(--ink); }
+.price i { font-style: normal; margin: 0 6px; color: var(--stone-400); }
+
+.toolbar__row { min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+.cats { min-width: 0; display: flex; gap: 8px; overflow-x: auto; padding: 2px; scrollbar-width: none; }
+.cats::-webkit-scrollbar { display: none; }
+.sort { display: flex; align-items: center; gap: 8px; flex: none; font-size: 0.82rem; font-weight: 700; color: var(--muted); }
+.sort .select { width: auto; padding-top: 9px; padding-bottom: 9px; border-radius: var(--radius-pill); font-weight: 650; }
+
+/* Summary */
+.summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.summary p { margin: 0; color: var(--muted); }
+.summary strong { color: var(--ink); }
+.summary__pills { display: flex; gap: 8px; flex-wrap: wrap; }
+.pill {
+  padding: 6px 12px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--brand-200);
+  background: var(--brand-50);
+  color: var(--brand-800);
+  font-size: 0.8rem;
+  font-weight: 700;
   cursor: pointer;
-  text-decoration: underline;
-  text-underline-offset: 2px;
-  padding: 2px 4px;
-  transition: color 0.15s;
 }
+.pill:hover { background: var(--brand-100); }
+.pill--clear { background: none; border-color: transparent; color: #dc2626; }
 
-.filter-bar__clear-all:hover {
-  color: var(--accent);
-}
-
-/* ─── Status ─── */
-.products-status {
-  display: grid;
-  place-items: center;
-  gap: 12px;
-  padding: 64px 0;
-  color: var(--muted);
-}
-
-.products-empty {
-  display: grid;
-  place-items: center;
-  gap: 6px;
-  padding: 64px 24px;
-  text-align: center;
-}
-
-.products-empty__icon {
-  width: 40px;
+/* Pagination */
+.pager { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
+.pager__pages { display: flex; gap: 6px; padding: 5px; border-radius: var(--radius-pill); background: #fff; border: 1px solid var(--line); }
+.pager__page, .pager__nav {
+  min-width: 40px;
   height: 40px;
-  color: var(--line-strong);
-  margin-bottom: 6px;
-}
-
-.products-empty__title {
-  margin: 0;
+  padding: 0 14px;
+  border-radius: var(--radius-pill);
+  border: 0;
+  background: transparent;
+  color: var(--ink-2);
   font-weight: 700;
-  font-size: 1rem;
-  color: var(--text);
-}
-
-.products-empty__sub {
-  margin: 0;
-  font-size: 0.85rem;
-  color: var(--muted);
-}
-
-/* ─── Pagination ─── */
-.pagination {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  padding: 32px 0 0;
-  flex-wrap: wrap;
-}
-
-.pagination__btn {
-  padding: 8px 16px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--surface);
-  color: var(--text);
-  font-size: 0.85rem;
-  font-weight: 600;
   cursor: pointer;
-  transition: all 0.15s;
+  transition: all 0.2s ease;
 }
+.pager__nav { background: #fff; border: 1px solid var(--line); }
+.pager__page:hover, .pager__nav:hover:not(:disabled) { background: var(--brand-50); color: var(--brand-700); }
+.pager__page.is-active { background: var(--ink); color: #fff; }
+.pager__nav:disabled { opacity: 0.4; cursor: not-allowed; }
 
-.pagination__btn:hover:not(:disabled) {
-  background: var(--accent-soft);
-  border-color: var(--accent);
-  color: var(--accent);
-}
-
-.pagination__btn:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
-
-.pagination__page {
-  width: 36px;
-  height: 36px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--surface);
-  color: var(--text);
-  font-size: 0.85rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.15s;
-}
-
-.pagination__page:hover {
-  background: var(--accent-soft);
-  border-color: var(--accent);
-  color: var(--accent);
-}
-
-.pagination__page--active {
-  background: linear-gradient(135deg, #22c55e, #16a34a);
-  color: #fff;
-  border-color: transparent;
-}
-
-@media (max-width: 1024px) {
-  .catalog-header {
-    grid-template-columns: 1fr;
-  }
-  .catalog-header__stats {
-    grid-template-columns: 1fr 1fr;
-  }
-}
-
-@media (max-width: 720px) {
-  .filter-bar__fields {
-    flex-direction: column;
-  }
-  .filter-field {
-    flex: 1 1 auto !important;
-    width: 100%;
-  }
-  .filter-bar__btn {
-    width: 100%;
-    justify-content: center;
-  }
+@media (max-width: 760px) {
+  .toolbar { position: static; }
+  .toolbar__row { flex-direction: column; align-items: stretch; }
+  .search { flex: 1 1 100%; }
+  .price { flex: 1 1 100%; min-width: 0; justify-content: space-between; }
+  .price input { flex: 1; width: 0; min-width: 0; }
+  .toolbar { padding: 12px; border-radius: var(--radius-lg); }
 }
 </style>

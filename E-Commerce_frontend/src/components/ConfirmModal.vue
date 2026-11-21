@@ -52,110 +52,40 @@ const emit = defineEmits(['confirm', 'cancel']);
 .modal-overlay {
   position: fixed;
   inset: 0;
-  z-index: 1000;
+  z-index: 200;
   display: grid;
   place-items: center;
-  background: rgba(0, 0, 0, 0.45);
-  backdrop-filter: blur(6px);
   padding: 16px;
+  background: rgba(11, 42, 31, 0.45);
+  backdrop-filter: blur(6px);
 }
-
 .modal {
   width: min(420px, 100%);
-  padding: 36px 32px 32px;
-  border-radius: var(--radius-xl);
+  padding: 28px 26px 24px;
+  border-radius: 28px;
   background: #fff;
-  box-shadow: 0 32px 80px rgba(0, 0, 0, 0.2);
   text-align: center;
+  box-shadow: 0 40px 90px -30px rgba(11, 42, 31, 0.55);
 }
-
 .modal__icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 52px;
-  height: 52px;
-  border-radius: 50%;
-  background: var(--accent-soft);
-  color: var(--accent);
-  margin-bottom: 20px;
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  margin: 0 auto 16px;
+  border-radius: 22px;
+  background: var(--brand-50);
+  color: var(--brand-600);
+  transform: rotate(-6deg);
 }
+.modal__icon--danger { background: #fef2f2; color: #dc2626; }
+.modal__title { margin: 0; font-size: 1.3rem; font-weight: 800; }
+.modal__message { margin: 10px 0 0; color: var(--muted); line-height: 1.6; }
+.modal__actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 24px; }
+.modal__actions .button { width: 100%; }
 
-.modal__icon--danger {
-  background: rgba(220, 38, 38, 0.1);
-  color: #dc2626;
-}
-
-.modal__title {
-  margin: 0 0 8px;
-  font-size: 1.25rem;
-  font-weight: 700;
-}
-
-.modal__message {
-  margin: 0 0 28px;
-  color: var(--muted);
-  line-height: 1.6;
-  font-size: 0.92rem;
-}
-
-.modal__actions {
-  display: flex;
-  gap: 10px;
-  justify-content: center;
-}
-
-.modal__actions .button {
-  min-width: 120px;
-}
-
-@media (max-width: 640px) {
-  .modal__actions {
-    flex-direction: column;
-  }
-
-  .modal__actions .button {
-    width: 100%;
-  }
-
-  .modal {
-    padding: 28px 20px 24px;
-  }
-
-  .modal__title {
-    font-size: 1.1rem;
-  }
-}
-
-.button--danger {
-  background: linear-gradient(135deg, #dc2626, #b91c1c);
-  box-shadow: 0 4px 16px -4px rgba(220, 38, 38, 0.35);
-}
-
-.button--danger:hover {
-  box-shadow: 0 8px 28px -4px rgba(220, 38, 38, 0.45);
-}
-
-.modal-enter-active,
-.modal-leave-active {
-  transition: opacity 0.25s ease;
-}
-
-.modal-enter-active .modal,
-.modal-leave-active .modal {
-  transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-.modal-enter-from,
-.modal-leave-to {
-  opacity: 0;
-}
-
-.modal-enter-from .modal {
-  transform: scale(0.92) translateY(12px);
-}
-
-.modal-leave-to .modal {
-  transform: scale(0.92) translateY(12px);
-}
+.modal-enter-active, .modal-leave-active { transition: opacity 0.25s ease; }
+.modal-enter-active .modal, .modal-leave-active .modal { transition: transform 0.3s var(--ease), opacity 0.25s ease; }
+.modal-enter-from, .modal-leave-to { opacity: 0; }
+.modal-enter-from .modal, .modal-leave-to .modal { transform: translateY(16px) scale(0.96); opacity: 0; }
 </style>

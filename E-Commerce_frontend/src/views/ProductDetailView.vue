@@ -19,6 +19,28 @@ const hoverRating = ref(0);
 const reviewComment = ref('');
 const submitting = ref(false);
 const reviewMessage = ref('');
+const reviewError = ref(false);
+const quantity = ref(1);
+const zoom = ref({ on: false, x: 50, y: 50 });
+
+const stock = computed(() => Number(productState.product?.stock) || 0);
+const stockPercent = computed(() => Math.min(100, (stock.value / 50) * 100));
+const unitPrice = computed(() => Number(productState.product?.has_discount ? productState.product.discount_price : productState.product?.price) || 0);
+
+// How many reviews gave each star value (5 → 1), for the rating bars.
+const distribution = computed(() => [5, 4, 3, 2, 1].map((star) => {
+  const count = reviews.value.filter((r) => Number(r.rating) === star).length;
+  return { star, count, pct: reviews.value.length ? (count / reviews.value.length) * 100 : 0 };
+}));
+
+function changeQty(delta) {
+  quantity.value = Math.min(Math.max(1, quantity.value + delta), Math.max(1, stock.value));
+}
+
+function onMove(e) {
+  const r = e.currentTarget.getBoundingClientRect();
+  zoom.value = { on: true, x: ((e.clientX - r.left) / r.width) * 100, y: ((e.clientY - r.top) / r.height) * 100 };
+}
 
 const avgRating = computed(() => productState.product?.rating ?? null);
 const reviewsCount = computed(() => productState.product?.reviews_count ?? 0);
@@ -64,12 +86,14 @@ async function submitReview() {
       rating: userRating.value,
       comment: reviewComment.value,
     });
-    reviewMessage.value = 'Review submitted!';
+    reviewMessage.value = 'Thanks! Your review was submitted.';
+    reviewError.value = false;
     userRating.value = 0;
     reviewComment.value = '';
     await fetchProduct(route.params.id);
   } catch (error) {
     reviewMessage.value = error.response?.data?.message ?? 'Unable to submit review.';
+    reviewError.value = true;
   } finally {
     submitting.value = false;
   }
@@ -84,7 +108,7 @@ async function handleAddToCart() {
     router.push({ name: 'login', query: { redirect: route.fullPath } });
     return;
   }
-  await addToCart(productState.product.id);
+  await addToCart(productState.product.id, quantity.value);
   await router.push({ name: 'cart' });
 }
 
@@ -103,523 +127,308 @@ function formatDate(date) {
 </script>
 
 <template>
-  <div class="page">
-    <section v-if="productState.product" class="detail" :class="{ 'detail--oos': outOfStock }">
-      <div class="detail__media">
-        <img v-if="productState.product.image" :src="productState.product.image" :alt="productState.product.name" class="detail__image" loading="lazy">
-        <span v-if="discountLabel" class="detail__badge">{{ discountLabel }}</span>
-        <span v-if="outOfStock" class="detail__badge detail__badge--oos">{{ t('product.out_of_stock') }}</span>
+  <div class="page pd">
+    <!-- Loading -->
+    <div v-if="!productState.product" class="pd__grid">
+      <div class="skeleton" style="aspect-ratio: 1; border-radius: 28px;" />
+      <div class="stack">
+        <div class="skeleton" style="height: 24px; width: 30%;" />
+        <div class="skeleton" style="height: 48px; width: 80%;" />
+        <div class="skeleton" style="height: 120px;" />
+        <div class="skeleton" style="height: 56px; width: 60%;" />
       </div>
+    </div>
 
-      <div class="detail__content">
-        <p class="eyebrow">{{ productState.product.category?.name ?? t('product.category') }}</p>
-        <h1>{{ productState.product.name }}</h1>
+    <template v-else>
+      <nav class="crumbs" aria-label="Breadcrumb">
+        <RouterLink to="/">{{ t('nav.home') }}</RouterLink>
+        <span>/</span>
+        <RouterLink to="/products">{{ t('nav.products') }}</RouterLink>
+        <template v-if="productState.product.category">
+          <span>/</span>
+          <RouterLink :to="{ name: 'products', query: { category_id: productState.product.category.id } }">{{ productState.product.category.name }}</RouterLink>
+        </template>
+        <span>/</span>
+        <strong>{{ productState.product.name }}</strong>
+      </nav>
 
-        <div class="detail__rating" v-if="avgRating">
-          <span class="stars-display">
-            <span v-for="i in 5" :key="i" class="star" :class="{ filled: i <= fullStars, half: i === fullStars + 1 && hasHalfStar }">&#9733;</span>
-          </span>
-          <span class="rating-value">{{ avgRating }}</span>
-          <span class="rating-count">({{ reviewsCount }} {{ t('product.reviews') }})</span>
+      <section class="pd__grid" :class="{ 'pd--oos': outOfStock }">
+        <!-- Media -->
+        <div class="media">
+          <div
+            class="media__frame"
+            @mousemove="onMove"
+            @mouseleave="zoom.on = false"
+          >
+            <img
+              v-if="productState.product.image"
+              :src="productState.product.image"
+              :alt="productState.product.name"
+              class="media__img"
+              :style="zoom.on ? { transform: 'scale(1.8)', transformOrigin: `${zoom.x}% ${zoom.y}%` } : null"
+            >
+            <div v-else class="media__empty"><span>🛍️</span>No image yet</div>
+            <div class="media__badges">
+              <span v-if="discountLabel" class="media__ribbon">{{ discountLabel }}</span>
+              <span v-if="outOfStock" class="tag tag--dark">{{ t('product.out_of_stock') }}</span>
+            </div>
+            <span v-if="productState.product.image" class="media__hint">🔍 Hover to zoom</span>
+          </div>
         </div>
 
-        <div class="detail__price" v-if="productState.product?.has_discount">
-          <s class="price-old">{{ formatCurrency(productState.product.price) }}</s>
-          <strong class="price-new">{{ formatCurrency(productState.product.discount_price) }}</strong>
-          <span class="price-save" v-if="savingsPercent">{{ t('general.save') }} {{ savingsPercent }}%</span>
+        <!-- Info -->
+        <div class="info">
+          <span class="tag">{{ productState.product.category?.name ?? t('product.category') }}</span>
+          <h1>{{ productState.product.name }}</h1>
+
+          <a v-if="avgRating" href="#reviews" class="rating">
+            <span class="stars">
+              <span v-for="i in 5" :key="i" :class="{ on: i <= fullStars, half: i === fullStars + 1 && hasHalfStar }">★</span>
+            </span>
+            <strong>{{ avgRating }}</strong>
+            <span class="muted">· {{ reviewsCount }} {{ t('product.reviews') }}</span>
+          </a>
+          <a v-else href="#reviews" class="rating muted">☆ Be the first to review</a>
+
+          <div class="price-box">
+            <template v-if="productState.product.has_discount">
+              <strong class="price-box__now price-box__now--sale">{{ formatCurrency(productState.product.discount_price) }}</strong>
+              <s>{{ formatCurrency(productState.product.price) }}</s>
+              <span v-if="savingsPercent" class="tag tag--coral">{{ t('general.save') }} {{ savingsPercent }}%</span>
+            </template>
+            <strong v-else class="price-box__now">{{ formatCurrency(productState.product.price) }}</strong>
+          </div>
+
+          <div class="stock">
+            <div class="stock__row">
+              <span :class="{ 'is-out': outOfStock, 'is-low': !outOfStock && stock <= 10 }">
+                <i />{{ outOfStock ? t('product.out_of_stock') : stock <= 10 ? `Hurry — only ${stock} left` : `${t('product.in_stock')} · ${stock} available` }}
+              </span>
+            </div>
+            <div class="stock__bar"><span :style="{ width: stockPercent + '%' }" /></div>
+          </div>
+
+          <div class="buy">
+            <div class="qty" :class="{ 'is-disabled': outOfStock }">
+              <button type="button" :disabled="quantity <= 1 || outOfStock" aria-label="Decrease quantity" @click="changeQty(-1)"><AppIcon name="minus" :size="16" /></button>
+              <span>{{ quantity }}</span>
+              <button type="button" :disabled="quantity >= stock || outOfStock" aria-label="Increase quantity" @click="changeQty(1)"><AppIcon name="plus" :size="16" /></button>
+            </div>
+            <button class="button button--lg buy__cart" type="button" :disabled="outOfStock" @click="handleAddToCart">
+              <AppIcon name="cart-plus" :size="19" />
+              {{ t('product.add_to_cart') }} · {{ formatCurrency(unitPrice * quantity) }}
+            </button>
+            <button class="icon-btn icon-btn--lg icon-btn--coral buy__wish" type="button" :aria-label="t('product.add_to_wishlist')" :data-tip="t('product.add_to_wishlist')" @click="handleAddToWishlist">
+              <AppIcon name="heart" :size="20" />
+            </button>
+          </div>
+
+          <ul class="perks">
+            <li><span>📦</span><div><strong>Track your order</strong><small>Follow it from your Orders page</small></div></li>
+            <li><span>🧾</span><div><strong>Digital receipt</strong><small>Download it after checkout</small></div></li>
+            <li><span>⭐</span><div><strong>Rate &amp; review</strong><small>Help other shoppers decide</small></div></li>
+          </ul>
+
+          <button class="icon-btn icon-btn--label icon-btn--soft" type="button" @click="router.back()"><AppIcon name="arrow-left" :size="16" /> {{ t('product.back') }}</button>
         </div>
-        <p class="detail__price" v-else>{{ formatCurrency(productState.product.price) }}</p>
-        <div class="detail__text rich-text" v-html="productState.product.description" />
+      </section>
 
-        <div class="detail__meta">
-          <span v-if="outOfStock" class="detail__meta--oos">{{ t('product.out_of_stock') }}</span>
-          <span v-else>{{ t('product.quantity') }} {{ productState.product.stock }}</span>
-          <span>{{ productState.product.status ? t('product.in_stock') : t('general.no_data') }}</span>
+      <!-- Description -->
+      <section v-if="productState.product.description" class="panel desc">
+        <h2>{{ t('product.description') }}</h2>
+        <div class="rich-text" v-html="productState.product.description" />
+      </section>
+
+      <!-- Reviews -->
+      <section id="reviews" class="reviews">
+        <div class="reviews__summary panel">
+          <span class="eyebrow">{{ t('product.reviews') }}</span>
+          <div class="score">
+            <strong>{{ avgRating ?? '–' }}</strong>
+            <div>
+              <span class="stars stars--lg"><span v-for="i in 5" :key="i" :class="{ on: i <= fullStars }">★</span></span>
+              <small>{{ reviewsCount }} {{ t('product.reviews') }}</small>
+            </div>
+          </div>
+          <div class="bars">
+            <div v-for="row in distribution" :key="row.star" class="bars__row">
+              <span>{{ row.star }}★</span>
+              <div class="bars__track"><i :style="{ width: row.pct + '%' }" /></div>
+              <small>{{ row.count }}</small>
+            </div>
+          </div>
+
+          <div class="write">
+            <h3>Write a review</h3>
+            <div class="pick" @mouseleave="hoverRating = 0">
+              <button
+                v-for="i in 5"
+                :key="i"
+                type="button"
+                :class="{ on: i <= (hoverRating || userRating) }"
+                :aria-label="`${i} star${i > 1 ? 's' : ''}`"
+                @click="setRating(i)"
+                @mouseenter="hoverRating = i"
+              >★</button>
+              <span class="muted">{{ userRating ? `${userRating}/5` : t('product.rating') }}</span>
+            </div>
+            <textarea v-model="reviewComment" class="textarea" rows="3" placeholder="What did you like? How was the quality?" />
+            <p v-if="reviewMessage" :class="reviewError ? 'form-error' : 'form-success'">{{ reviewMessage }}</p>
+            <button class="button button--block" type="button" :disabled="!userRating || submitting" @click="submitReview">
+              {{ submitting ? t('general.loading') : t('general.submit') }}
+            </button>
+          </div>
         </div>
 
-        <div class="detail__actions">
-          <button class="btn-icon-detail btn-icon-detail--cart" type="button" :disabled="outOfStock" @click="handleAddToCart" :title="t('product.add_to_cart')">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="18" height="18">
-              <circle cx="9" cy="21" r="1" /><circle cx="20" cy="21" r="1" />
-              <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6" />
-            </svg>
-          </button>
-          <button class="btn-icon-detail btn-icon-detail--wish" type="button" @click="handleAddToWishlist" :title="t('product.add_to_wishlist')">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="18" height="18">
-              <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
-            </svg>
-          </button>
-          <button class="btn-icon-detail btn-icon-detail--back" type="button" @click="router.back()" :title="t('product.back')">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="18" height="18">
-              <line x1="19" y1="12" x2="5" y2="12" /><polyline points="12 19 5 12 12 5" />
-            </svg>
-          </button>
+        <div class="reviews__list">
+          <article v-for="review in reviews" :key="review.id" class="review">
+            <header>
+              <img v-if="review.user?.image_url" :src="review.user.image_url" :alt="review.user.name" class="review__avatar">
+              <span v-else class="review__avatar review__avatar--initials">{{ review.user?.name?.[0]?.toUpperCase() ?? '?' }}</span>
+              <div>
+                <strong>{{ review.user?.name ?? 'Customer' }}</strong>
+                <small>{{ formatDate(review.created_at) }}</small>
+              </div>
+              <span class="stars"><span v-for="i in 5" :key="i" :class="{ on: i <= review.rating }">★</span></span>
+            </header>
+            <p v-if="review.comment">{{ review.comment }}</p>
+            <p v-else class="muted">Rated {{ review.rating }}/5 without a comment.</p>
+          </article>
+
+          <div v-if="!reviews.length" class="empty-state">
+            <span class="empty-state__icon">💬</span>
+            <h3>No reviews yet</h3>
+            <p>Bought this product? Share your thoughts with other shoppers.</p>
+          </div>
         </div>
-      </div>
-    </section>
-
-    <!-- Review Form -->
-    <section class="review-form-section" v-if="productState.product">
-      <div class="review-form-section__header">
-        <p class="eyebrow">{{ t('product.reviews') }}</p>
-        <h2>{{ t('product.reviews') }}</h2>
-      </div>
-
-      <div class="review-form-card">
-        <div class="star-rating">
-          <span
-            v-for="i in 5" :key="i"
-            class="star-btn"
-            :class="{ active: i <= (hoverRating || userRating) }"
-            @click="setRating(i)"
-            @mouseenter="hoverRating = i"
-            @mouseleave="hoverRating = 0"
-          >&#9733;</span>
-          <span class="rating-label" v-if="userRating">{{ userRating }}/5</span>
-          <span class="rating-label muted" v-else>{{ t('product.rating') }}</span>
-        </div>
-        <textarea v-model="reviewComment" class="input textarea" rows="3" :placeholder="t('product.description')"></textarea>
-        <p v-if="reviewMessage" class="form-success" v-show="reviewMessage">{{ reviewMessage }}</p>
-        <button class="button" type="button" :disabled="!userRating || submitting" @click="submitReview">
-          {{ submitting ? t('general.loading') : t('general.submit') }}
-        </button>
-      </div>
-    </section>
-
-    <!-- Reviews Table -->
-    <section class="reviews-table-section" v-if="productState.product">
-      <div class="reviews-table-wrap overflow-x-auto" v-if="reviews.length">
-        <table class="reviews-table min-w-[640px]">
-          <thead>
-            <tr>
-              <th class="col-num">#</th>
-              <th class="col-user">{{ t('profile.personal') }}</th>
-              <th class="col-rating">{{ t('product.rating') }}</th>
-              <th class="col-comment">{{ t('product.description') }}</th>
-              <th class="col-date">{{ t('general.no_data') }}</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="(review, idx) in reviews" :key="review.id">
-              <td class="col-num">{{ idx + 1 }}</td>
-              <td class="col-user">
-                <div class="reviewer">
-                  <img v-if="review.user?.image_url" :src="review.user.image_url" :alt="review.user.name" class="reviewer-avatar">
-                  <div v-else class="reviewer-avatar reviewer-avatar--initials">{{ review.user?.name?.[0]?.toUpperCase() ?? '?' }}</div>
-                  <span class="reviewer-name">{{ review.user?.name ?? t('general.no_data') }}</span>
-                </div>
-              </td>
-              <td class="col-rating">
-                <div class="reviewer-stars">
-                  <span v-for="i in 5" :key="i" class="rstar" :class="{ filled: i <= review.rating }">&#9733;</span>
-                  <span class="reviewer-rating-text">{{ review.rating }}/5</span>
-                </div>
-              </td>
-              <td class="col-comment">
-                <span v-if="review.comment" class="reviewer-comment">{{ review.comment }}</span>
-                <span v-else class="reviewer-comment muted">&mdash;</span>
-              </td>
-              <td class="col-date">{{ formatDate(review.created_at) }}</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-      <div v-else class="reviews-empty">
-        <p>{{ t('product.reviews') }}</p>
-      </div>
-    </section>
+      </section>
+    </template>
   </div>
 </template>
 
 <style scoped>
-.detail__rating {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-top: 10px;
-}
+.pd { gap: 28px; }
+.crumbs { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 0.85rem; color: var(--muted); }
+.crumbs a:hover { color: var(--brand-700); }
+.crumbs strong { color: var(--ink); font-weight: 700; }
 
-.stars-display {
-  display: inline-flex;
-  gap: 1px;
-  color: #d1d5db;
-}
+.pd__grid { display: grid; grid-template-columns: 1.05fr 1fr; gap: clamp(24px, 4vw, 48px); align-items: start; }
 
-.star {
-  color: #d1d5db;
-}
-
-.star.filled {
-  color: #f59e0b;
-}
-
-.star.half {
+/* Media */
+.media { position: sticky; top: calc(var(--header-h) + 16px); }
+.media__frame {
   position: relative;
-  color: #f59e0b;
-}
-
-.rating-value {
-  font-weight: 700;
-  font-size: 0.95rem;
-  color: #111;
-}
-
-.rating-count {
-  font-size: 0.85rem;
-  color: #9ca3af;
-}
-
-/* ─── Review Form ─── */
-.review-form-section {
-  margin-top: 32px;
-}
-
-.review-form-section__header {
-  margin-bottom: 16px;
-}
-
-.review-form-section__header h2 {
-  margin: 0;
-}
-
-.review-form-card {
-  background: var(--surface-strong);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
-  padding: 24px;
-  display: grid;
-  gap: 12px;
-}
-
-.star-rating {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.star-btn {
-  font-size: 1.6rem;
-  cursor: pointer;
-  color: #d1d5db;
-  transition: color 0.15s, transform 0.15s;
-  line-height: 1;
-}
-
-.star-btn:hover {
-  transform: scale(1.15);
-}
-
-.star-btn.active {
-  color: #f59e0b;
-}
-
-.rating-label {
-  margin-left: 8px;
-  font-size: 0.85rem;
-  font-weight: 600;
-}
-
-/* ─── Reviews Table ─── */
-.reviews-table-section {
-  margin-top: 28px;
-}
-
-.reviews-table-wrap {
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
+  aspect-ratio: 1;
   overflow: hidden;
-  background: var(--surface-strong);
-}
-
-.reviews-table {
-  width: 100%;
-  border-collapse: collapse;
-}
-
-.reviews-table thead {
-  background: var(--accent-soft);
-}
-
-.reviews-table th {
-  padding: 14px 18px;
-  font-size: 0.7rem;
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--accent);
-  text-align: left;
-  border-bottom: 1px solid var(--line);
-}
-
-.reviews-table td {
-  padding: 16px 18px;
-  font-size: 0.88rem;
-  color: var(--text);
-  border-bottom: 1px solid var(--line);
-  vertical-align: middle;
-}
-
-.reviews-table tbody tr:last-child td {
-  border-bottom: none;
-}
-
-.reviews-table tbody tr:hover {
-  background: var(--bg);
-}
-
-.col-num {
-  width: 48px;
-  color: var(--muted);
-  font-weight: 600;
-}
-
-.col-user {
-  width: 200px;
-}
-
-.col-rating {
-  width: 140px;
-}
-
-.col-date {
-  width: 120px;
-  white-space: nowrap;
-  color: var(--muted);
-  font-size: 0.82rem;
-}
-
-.reviewer {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.reviewer-avatar {
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  object-fit: cover;
-  flex: none;
-}
-
-.reviewer-avatar--initials {
-  display: grid;
-  place-items: center;
-  background: linear-gradient(135deg, #22c55e, #16a34a);
-  color: #fff;
-  font-weight: 700;
-  font-size: 0.78rem;
-}
-
-.reviewer-name {
-  font-weight: 600;
-  font-size: 0.85rem;
-}
-
-.reviewer-stars {
-  display: flex;
-  align-items: center;
-  gap: 1px;
-}
-
-.rstar {
-  font-size: 0.9rem;
-  color: #d1d5db;
-}
-
-.rstar.filled {
-  color: #f59e0b;
-}
-
-.reviewer-rating-text {
-  margin-left: 6px;
-  font-size: 0.78rem;
-  font-weight: 600;
-  color: var(--muted);
-}
-
-.reviewer-comment {
-  font-size: 0.85rem;
-  line-height: 1.5;
-  color: var(--muted);
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
-.reviews-empty {
-  padding: 40px;
-  text-align: center;
-  color: var(--muted);
-  border: 1px dashed var(--line-strong);
-  border-radius: var(--radius-lg);
-}
-
-.form-success {
-  margin: 0;
-  padding: 8px 12px;
-  border-radius: var(--radius-md);
-  background: rgba(34, 197, 94, 0.1);
-  color: #166534;
-  font-size: 0.85rem;
-}
-
-.detail__media {
-  position: relative;
-}
-
-.detail__badge {
-  position: absolute;
-  top: 16px;
-  left: 16px;
-  background: #dc2626;
-  color: #fff;
-  font-size: 0.85rem;
-  font-weight: 800;
-  padding: 6px 14px;
-  border-radius: 8px;
-  line-height: 1;
-  letter-spacing: 0.02em;
-  box-shadow: 0 2px 10px rgba(220, 38, 38, 0.4);
-}
-
-.detail__price {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-
-.price-old {
-  color: #9ca3af;
-  font-size: 1rem;
-}
-
-.price-new {
-  color: #dc2626;
-  font-size: 1.8rem;
-  font-weight: 800;
-}
-
-.detail--oos {
-  opacity: 0.5;
-}
-
-.detail--oos .detail__image {
-  filter: grayscale(1);
-}
-
-.detail--oos .detail__content h1 {
-  color: #94a3b8;
-}
-
-.detail--oos .price-new {
-  color: #94a3b8;
-}
-
-.detail--oos .button {
-  opacity: 0.5;
-  pointer-events: none;
-}
-
-.detail__badge--oos {
-  background: linear-gradient(135deg, #64748b, #475569);
-  box-shadow: 0 2px 8px rgba(100, 116, 139, 0.4);
-}
-
-.detail__meta--oos {
-  font-weight: 700;
-  color: #94a3b8;
-}
-
-.detail__price .price-save {
-  font-size: 0.72rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: #16a34a;
-  background: rgba(22, 163, 74, 0.1);
-  padding: 3px 10px;
-  border-radius: 5px;
-}
-
-@media (max-width: 768px) {
-  .col-comment {
-    display: none;
-  }
-  .col-user {
-    width: auto;
-    min-width: 140px;
-  }
-  .col-rating {
-    width: auto;
-  }
-  .col-date {
-    width: auto;
-  }
-  .reviews-table th,
-  .reviews-table td {
-    padding: 10px 12px;
-  }
-  .detail__image {
-    height: 280px;
-  }
-  .detail__media {
-    padding: 12px;
-  }
-  .detail__content {
-    padding: 20px;
-  }
-}
-
-.btn-icon-detail {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 24px;
+  border-radius: var(--radius-xl);
+  background: linear-gradient(160deg, var(--brand-50), #fff);
   border: 1px solid var(--line);
-  border-radius: 6px;
-  background: transparent;
-  color: var(--muted);
-  cursor: pointer;
-  transition: background 0.15s, color 0.15s, border-color 0.15s;
+  box-shadow: var(--shadow);
+  cursor: zoom-in;
 }
+.media__img { width: 100%; height: 100%; object-fit: cover; transition: transform 0.15s ease-out; }
+.pd--oos .media__img { filter: grayscale(0.5); }
+.media__empty { display: grid; place-content: center; justify-items: center; gap: 6px; height: 100%; color: var(--muted); font-weight: 600; }
+.media__empty span { font-size: 4rem; }
+.media__badges { position: absolute; top: 16px; left: 16px; display: flex; gap: 8px; }
+.media__ribbon { padding: 6px 12px; border-radius: 12px; background: linear-gradient(135deg, #fb7185, var(--coral)); color: #fff; font-weight: 800; box-shadow: 0 10px 20px -10px rgba(242, 84, 91, 0.9); }
+.media__hint { position: absolute; right: 14px; bottom: 14px; padding: 6px 12px; border-radius: var(--radius-pill); background: rgba(255, 255, 255, 0.9); font-size: 0.75rem; font-weight: 700; color: var(--ink-2); pointer-events: none; transition: opacity 0.2s; }
+.media__frame:hover .media__hint { opacity: 0; }
 
-.btn-icon-detail:hover {
-  background: var(--accent-soft);
-  color: var(--accent);
-  border-color: var(--accent);
+/* Info */
+.info { display: grid; gap: 16px; align-content: start; justify-items: start; }
+.info h1 { margin: 0; font-size: clamp(1.8rem, 3.6vw, 2.6rem); font-weight: 800; line-height: 1.1; letter-spacing: -0.035em; }
+.rating { display: inline-flex; align-items: center; gap: 8px; font-size: 0.92rem; }
+.stars { display: inline-flex; gap: 1px; color: var(--stone-200); letter-spacing: 1px; }
+.stars .on { color: var(--sun); }
+.stars .half { background: linear-gradient(90deg, var(--sun) 50%, var(--stone-200) 50%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.stars--lg { font-size: 1.25rem; }
+
+.price-box { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; padding: 16px 20px; width: 100%; border-radius: var(--radius-lg); background: linear-gradient(135deg, var(--brand-50), #fff); border: 1px solid var(--brand-100); }
+.price-box__now { font-size: 2.2rem; font-weight: 800; letter-spacing: -0.03em; color: var(--ink); line-height: 1; }
+.price-box__now--sale { color: #e11d48; }
+.price-box s { color: var(--stone-400); font-size: 1.05rem; }
+
+.stock { width: 100%; display: grid; gap: 8px; }
+.stock__row span { display: inline-flex; align-items: center; gap: 8px; font-size: 0.88rem; font-weight: 700; color: var(--brand-700); }
+.stock__row i { width: 8px; height: 8px; border-radius: 50%; background: var(--brand-500); box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.18); }
+.stock__row .is-low { color: #b45309; }
+.stock__row .is-low i { background: var(--sun); box-shadow: 0 0 0 4px rgba(245, 158, 11, 0.2); }
+.stock__row .is-out { color: #dc2626; }
+.stock__row .is-out i { background: #dc2626; }
+.stock__bar { height: 6px; border-radius: 99px; background: var(--stone-100); overflow: hidden; }
+.stock__bar span { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, var(--brand-400), var(--brand-600)); transition: width 0.6s var(--ease); }
+
+.buy { display: flex; gap: 10px; width: 100%; flex-wrap: wrap; }
+.qty { display: flex; align-items: center; border-radius: var(--radius-pill); border: 1.5px solid var(--line-strong); background: #fff; }
+.qty button { display: grid; place-items: center; width: 46px; height: 52px; border: 0; background: none; font-size: 1.3rem; font-weight: 700; color: var(--ink); cursor: pointer; }
+.qty button:disabled { color: var(--stone-200); cursor: not-allowed; }
+.qty span { min-width: 30px; text-align: center; font-weight: 800; font-size: 1.05rem; }
+.buy__cart { flex: 1; min-width: 220px; }
+.buy__wish { width: 54px; height: 54px; }
+
+.perks { display: grid; gap: 10px; width: 100%; margin: 4px 0 0; padding: 16px; list-style: none; border-radius: var(--radius-lg); background: #fff; border: 1px solid var(--line); }
+.perks li { display: flex; align-items: center; gap: 12px; }
+.perks li > span { display: grid; place-items: center; width: 40px; height: 40px; flex: none; border-radius: 13px; background: var(--stone-100); font-size: 1.1rem; }
+.perks strong { display: block; font-size: 0.9rem; }
+.perks small { color: var(--muted); font-size: 0.8rem; }
+.back { border: 0; background: none; color: var(--muted); font-weight: 700; cursor: pointer; padding: 4px 0; }
+.back:hover { color: var(--brand-700); }
+
+.desc h2 { margin: 0 0 12px; font-size: 1.3rem; }
+
+/* Reviews */
+.reviews { display: grid; grid-template-columns: 360px 1fr; gap: 24px; align-items: start; }
+.reviews__summary { position: sticky; top: calc(var(--header-h) + 16px); display: grid; gap: 16px; }
+.score { display: flex; align-items: center; gap: 14px; }
+.score > strong { font-size: 3.2rem; font-weight: 800; letter-spacing: -0.04em; line-height: 1; }
+.score small { display: block; color: var(--muted); }
+.bars { display: grid; gap: 6px; }
+.bars__row { display: grid; grid-template-columns: 32px 1fr 24px; align-items: center; gap: 10px; font-size: 0.82rem; font-weight: 700; color: var(--ink-2); }
+.bars__row small { color: var(--muted); text-align: right; }
+.bars__track { height: 8px; border-radius: 99px; background: var(--stone-100); overflow: hidden; }
+.bars__track i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #fbbf24, var(--sun)); }
+.write { display: grid; gap: 10px; padding-top: 16px; border-top: 1px dashed var(--line-strong); }
+.write h3 { margin: 0; font-size: 1rem; }
+.pick { display: flex; align-items: center; gap: 2px; }
+.pick button { border: 0; background: none; padding: 2px; font-size: 1.8rem; line-height: 1; color: var(--stone-200); cursor: pointer; transition: transform 0.15s var(--ease), color 0.15s; }
+.pick button.on { color: var(--sun); }
+.pick button:hover { transform: scale(1.2); }
+.pick .muted { margin-left: 8px; font-size: 0.85rem; }
+
+.reviews__list { display: grid; gap: 14px; }
+.review { padding: 18px 20px; border-radius: var(--radius-lg); background: #fff; border: 1px solid var(--line); box-shadow: var(--shadow-xs); }
+.review header { display: flex; align-items: center; gap: 12px; }
+.review header div { flex: 1; display: grid; }
+.review header small { color: var(--muted); font-size: 0.8rem; }
+.review p { margin: 12px 0 0; line-height: 1.65; }
+.review__avatar { width: 42px; height: 42px; border-radius: 50%; object-fit: cover; }
+.review__avatar--initials { display: grid; place-items: center; background: linear-gradient(135deg, var(--brand-400), var(--brand-700)); color: #fff; font-weight: 800; }
+
+@media (max-width: 960px) {
+  .pd__grid, .reviews { grid-template-columns: 1fr; }
+  .media, .reviews__summary { position: static; }
 }
-
-.btn-icon-detail:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-  pointer-events: none;
-}
-
-.btn-icon-detail--cart {
-  background: linear-gradient(135deg, #22c55e, #16a34a);
-  color: #fff;
-  border-color: transparent;
-}
-
-.btn-icon-detail--cart:hover {
-  opacity: 0.9;
-  color: #fff;
-  border-color: transparent;
-}
-
-.btn-icon-detail--wish:hover {
-  background: rgba(239, 68, 68, 0.08);
-  color: #dc2626;
-  border-color: #dc2626;
-}
-
-.btn-icon-detail--back:hover {
-  background: var(--accent-soft);
-  color: var(--accent);
-  border-color: var(--accent);
+@media (hover: none) { .media__hint { display: none; } }
+@media (max-width: 560px) {
+  /* Sticky buy bar so "Add to cart" is always one tap away while reading */
+  .buy {
+    position: sticky;
+    bottom: calc(10px + env(safe-area-inset-bottom));
+    z-index: 15;
+    flex-wrap: nowrap;
+    gap: 8px;
+    padding: 8px;
+    border-radius: 22px;
+    background: rgba(255, 255, 255, 0.94);
+    backdrop-filter: blur(12px);
+    border: 1px solid var(--line);
+    box-shadow: 0 18px 40px -18px rgba(11, 42, 31, 0.5);
+  }
+  .qty button { width: 34px; height: 46px; }
+  .qty span { min-width: 22px; }
+  .buy__cart { min-width: 0; flex: 1; padding: 12px 14px; font-size: 0.9rem; }
+  .buy__wish { width: 46px; height: 46px; }
+  .price-box__now { font-size: 1.8rem; }
 }
 </style>

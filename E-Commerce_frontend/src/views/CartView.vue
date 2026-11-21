@@ -62,6 +62,11 @@ const discountAmount = computed(() => {
 const finalTotal = computed(() => formatCurrency(cartState.total - discountAmount.value));
 
 const total = computed(() => formatCurrency(cartState.total));
+const itemCount = computed(() => cartState.items.reduce((sum, item) => sum + (Number(item.quantity) || 1), 0));
+const savedOnSale = computed(() => cartState.items.reduce((sum, item) => {
+  const p = item.product;
+  return p?.has_discount ? sum + (Number(p.price) - Number(p.discount_price)) * (Number(item.quantity) || 1) : sum;
+}, 0));
 
 const promoProducts = computed(() => {
   const seen = new Set();
@@ -164,95 +169,101 @@ function removeDiscount() {
 </script>
 
 <template>
-  <div class="page">
-    <section class="section">
-      <div class="section__header flex-col sm:flex-row items-start sm:items-end gap-3 sm:gap-4">
-        <div>
-          <p class="eyebrow">{{ t('cart.title') }}</p>
-          <h2>{{ t('cart.title') }}</h2>
-        </div>
-        <RouterLink class="button button--ghost w-full sm:w-auto" to="/products">{{ t('cart.continue') }}</RouterLink>
+  <div class="page cart">
+    <header class="cart__head">
+      <div>
+        <span class="eyebrow">🛒 {{ t('cart.title') }}</span>
+        <h1>Your shopping cart</h1>
+        <p class="muted">
+          <template v-if="cartState.items.length">{{ itemCount }} item{{ itemCount === 1 ? '' : 's' }} ready for checkout</template>
+          <template v-else>{{ t('cart.empty_hint') }}</template>
+        </p>
       </div>
+      <RouterLink class="icon-btn icon-btn--label" to="/products"><AppIcon name="arrow-left" :size="16" /> {{ t('cart.continue') }}</RouterLink>
+    </header>
 
+    <div v-if="cartState.loading && !cartState.items.length" class="cart__grid">
       <div class="stack">
-        <CartItem
-          v-for="item in cartState.items"
-          :key="item.id"
-          :item="item"
-          @increase="increase"
-          @decrease="decrease"
-          @remove="handleRemove"
-        />
+        <div v-for="n in 3" :key="n" class="skeleton" style="height: 120px; border-radius: 20px;" />
       </div>
+      <div class="skeleton" style="height: 360px; border-radius: 28px;" />
+    </div>
 
-      <div v-if="!cartState.items.length" class="empty-state">
-        {{ t('cart.empty') }}
-      </div>
-    </section>
+    <div v-else-if="cartState.items.length" class="cart__grid">
+      <section class="stack">
+        <TransitionGroup name="list" tag="div" class="stack">
+          <CartItem
+            v-for="item in cartState.items"
+            :key="item.id"
+            :item="item"
+            @increase="increase"
+            @decrease="decrease"
+            @remove="handleRemove"
+          />
+        </TransitionGroup>
+        <p v-if="savedOnSale > 0" class="saved">🎉 You're saving <strong>{{ formatCurrency(savedOnSale) }}</strong> with sale prices.</p>
+      </section>
 
-    <section class="panel checkout-summary">
-      <h3>{{ t('checkout.order_summary') }}</h3>
+      <aside class="summary">
+        <h3>{{ t('checkout.order_summary') }}</h3>
 
-      <div class="mb-4">
-        <p class="text-xs font-semibold uppercase tracking-wide mb-2" style="color: #16a34a;">{{ t('promotions.discount') }}</p>
-        <div v-if="!discountApplied" class="flex gap-2">
-          <input
-            v-model="discountCode"
-            type="text"
-            :placeholder="t('general.search')"
-            class="input flex-1"
-            @keyup.enter="applyDiscount"
-          >
-          <button class="discount-apply-btn" type="button" :disabled="applyingDiscount || !discountCode.trim()" @click="applyDiscount" :title="t('general.submit')">
-            <svg v-if="applyingDiscount" class="animate-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16">
-              <circle cx="12" cy="12" r="10" /><path d="M12 6v6l4 2" />
-            </svg>
-            <svg v-else viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="16" height="16">
-              <polyline points="20 6 9 17 4 12" />
-            </svg>
-          </button>
+        <div class="summary__rows">
+          <div><span>Subtotal ({{ itemCount }})</span><strong>{{ total }}</strong></div>
+          <div v-if="discountApplied" class="is-discount">
+            <span>{{ t('promotions.discount') }} · {{ discountApplied.code }}</span>
+            <strong>−{{ formatCurrency(discountAmount) }}</strong>
+          </div>
         </div>
-        <div v-else class="flex items-center gap-2 rounded-lg px-3 py-2" style="background: #f0fdf4;">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#16a34a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" /><polyline points="22 4 12 14.01 9 11.01" /></svg>
-          <span class="text-sm font-semibold flex-1" style="color: #065f46;">{{ discountApplied.code }}</span>
-          <button class="discount-remove-btn" type="button" @click="removeDiscount" :title="t('general.delete')">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="14" height="14">
-              <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
-            </svg>
-          </button>
-        </div>
-        <p v-if="discountError" class="text-xs mt-1" style="color: #dc2626;">{{ discountError }}</p>
-      </div>
 
-      <div class="space-y-2">
-        <div class="flex justify-between text-sm">
-          <span class="text-muted">{{ t('cart.total') }}</span>
-          <span>{{ total }}</span>
+        <div class="code">
+          <label class="label" for="vip-code">Have a VIP code?</label>
+          <div v-if="!discountApplied" class="code__row">
+            <input
+              id="vip-code"
+              v-model="discountCode"
+              type="text"
+              placeholder="VIP-XXXX"
+              class="input"
+              @keyup.enter="applyDiscount"
+            >
+            <button class="icon-btn icon-btn--lg icon-btn--dark" type="button" :disabled="applyingDiscount || !discountCode.trim()" aria-label="Apply code" data-tip="Apply" @click="applyDiscount">
+              <AppIcon :name="applyingDiscount ? 'refresh' : 'check'" :size="18" />
+            </button>
+          </div>
+          <div v-else class="code__applied">
+            <span><AppIcon name="ticket" :size="16" /> <strong>{{ discountApplied.code }}</strong> applied</span>
+            <button class="icon-btn icon-btn--sm icon-btn--danger" type="button" aria-label="Remove code" data-tip="Remove" @click="removeDiscount"><AppIcon name="x" :size="14" /></button>
+          </div>
+          <p v-if="discountError" class="code__error">{{ discountError }}</p>
         </div>
-        <div v-if="discountApplied" class="flex justify-between text-sm">
-          <span class="text-muted">{{ t('promotions.discount') }}</span>
-          <span style="color: #16a34a;">-{{ formatCurrency(discountAmount) }}</span>
-        </div>
-        <div class="flex justify-between font-bold pt-2 border-t" style="border-color: var(--line);">
+
+        <div class="summary__total">
           <span>{{ t('cart.total') }}</span>
-          <span>{{ discountApplied ? finalTotal : total }}</span>
+          <strong>{{ discountApplied ? finalTotal : total }}</strong>
         </div>
-      </div>
 
-      <button class="button mt-4" type="button" :disabled="!cartState.items.length" @click="router.push({ name: 'checkout' })">
-        {{ t('cart.checkout') }}
-      </button>
-    </section>
+        <button class="button button--lg button--block" type="button" @click="router.push({ name: 'checkout' })">
+          <AppIcon name="lock" /> {{ t('cart.checkout') }}
+        </button>
+        <p class="summary__note">🔒 You'll confirm your address on the next step.</p>
+      </aside>
+    </div>
 
-    <section v-if="promoProducts.length" class="section cart-promo">
-      <div class="section__header flex-col sm:flex-row items-start sm:items-end gap-3 sm:gap-4">
+    <div v-else class="empty-state empty-cart">
+      <span class="empty-state__icon">🛒</span>
+      <h3>{{ t('cart.empty') }}</h3>
+      <p>{{ t('cart.empty_hint') }}</p>
+      <RouterLink class="button" to="/products"><AppIcon name="bag" /> Start shopping</RouterLink>
+    </div>
+
+    <section v-if="promoProducts.length" class="section">
+      <div class="section__header">
         <div>
-          <p class="eyebrow">{{ t('promotions.title') }}</p>
-          <h2>{{ t('promotions.title') }}</h2>
+          <span class="eyebrow">🔥 {{ t('promotions.title') }}</span>
+          <h2>Deals you might like</h2>
         </div>
-        <RouterLink class="button button--ghost w-full sm:w-auto" to="/promotions">{{ t('general.view') }}</RouterLink>
+        <RouterLink class="icon-btn icon-btn--lg" to="/promotions" :aria-label="t('general.view')" :data-tip="t('nav.promotions')"><AppIcon name="arrow-right" :size="20" /></RouterLink>
       </div>
-
       <div class="grid-products">
         <ProductCard
           v-for="product in promoProducts"
@@ -267,77 +278,52 @@ function removeDiscount() {
 </template>
 
 <style scoped>
-.cart-promo {
-  margin-top: 12px;
+.cart { gap: 26px; }
+.cart__head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.cart__head h1 { margin: 4px 0 4px; font-size: clamp(1.8rem, 3.4vw, 2.5rem); letter-spacing: -0.035em; }
+.cart__head p { margin: 0; }
+
+.cart__grid { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 24px; align-items: start; }
+
+.saved { margin: 4px 0 0; padding: 12px 16px; border-radius: var(--radius-md); background: var(--sun-soft); color: #92400e; font-size: 0.9rem; }
+
+.summary {
+  position: sticky;
+  top: calc(var(--header-h) + 16px);
+  display: grid;
+  gap: 18px;
+  padding: 24px;
+  border-radius: var(--radius-xl);
+  background: #fff;
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-md);
 }
+.summary h3 { margin: 0; font-size: 1.2rem; }
+.summary__rows { display: grid; gap: 10px; }
+.summary__rows div { display: flex; justify-content: space-between; gap: 12px; font-size: 0.92rem; color: var(--muted); }
+.summary__rows strong { color: var(--ink); }
+.summary__rows .is-discount strong { color: var(--brand-700); }
 
-.discount-apply-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 24px;
-  border: 0;
-  border-radius: 6px;
-  background: linear-gradient(135deg, #22c55e, #16a34a);
-  color: #fff;
-  cursor: pointer;
-  transition: opacity 0.15s;
-}
+.code { display: grid; gap: 8px; padding: 14px; border-radius: var(--radius-lg); background: var(--bg-soft); border: 1px dashed var(--brand-200); }
+.code__row { display: flex; gap: 8px; }
+.code__row .input { text-transform: uppercase; }
+.code__row .icon-btn { width: 46px; height: 46px; }
+.code__applied { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 0.9rem; color: var(--brand-800); }
+.code__applied span { display: inline-flex; align-items: center; gap: 6px; }
+.code__error { margin: 0; color: #dc2626; font-size: 0.8rem; font-weight: 600; }
 
-.discount-apply-btn:hover {
-  opacity: 0.9;
-}
+.summary__total { display: flex; justify-content: space-between; align-items: baseline; padding-top: 16px; border-top: 1px dashed var(--line-strong); }
+.summary__total span { font-weight: 700; color: var(--muted); }
+.summary__total strong { font-size: 1.8rem; font-weight: 800; letter-spacing: -0.03em; }
+.summary__note { margin: -6px 0 0; text-align: center; font-size: 0.8rem; color: var(--muted); }
 
-.discount-apply-btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
+.empty-cart { padding: 64px 24px; }
 
-.discount-remove-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  border: none;
-  border-radius: 6px;
-  background: transparent;
-  color: #dc2626;
-  cursor: pointer;
-  transition: background 0.15s;
-}
+.list-enter-active, .list-leave-active { transition: all 0.3s var(--ease); }
+.list-enter-from, .list-leave-to { opacity: 0; transform: translateX(-16px); }
 
-.discount-remove-btn:hover {
-  background: rgba(220, 38, 38, 0.08);
-}
-
-@media (max-width: 640px) {
-  .page {
-    gap: 16px;
-  }
-
-  .checkout-summary {
-    padding: 20px;
-  }
-
-  .checkout-summary h3 {
-    font-size: 1rem;
-    margin-bottom: 12px;
-  }
-
-  .checkout-summary .button {
-    width: 100%;
-  }
-
-  .discount-apply-btn {
-    height: 40px;
-    width: 48px;
-    flex-shrink: 0;
-  }
-
-  .grid-products {
-    gap: 14px;
-  }
+@media (max-width: 960px) {
+  .cart__grid { grid-template-columns: 1fr; }
+  .summary { position: static; }
 }
 </style>

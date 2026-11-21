@@ -1,45 +1,80 @@
 <script setup>
-import { ref, computed } from 'vue';
+import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue';
 import logoUrl from '@/assets/logo.png';
-import { RouterLink } from 'vue-router';
-import { useRouter } from 'vue-router';
+import { RouterLink, useRouter, useRoute } from 'vue-router';
 import { logout, useAuth } from '@/stores/auth';
+import { useCart, fetchCart } from '@/stores/cart';
+import { useWishlist, fetchWishlist } from '@/stores/wishlist';
 import { useLocale } from '@/composables/useLocale';
 import ConfirmModal from './ConfirmModal.vue';
 import NotificationBell from './NotificationBell.vue';
 
 const auth = useAuth();
+const cart = useCart();
+const wishlist = useWishlist();
 const router = useRouter();
+const route = useRoute();
 const { t, locale, setLocale } = useLocale();
+
 const showLogoutModal = ref(false);
 const mobileOpen = ref(false);
 const showLang = ref(false);
-
-function closeLang(e) {
-  if (!e.target.closest('.dropdown-wrapper')) showLang.value = false;
-}
-
-if (typeof document !== 'undefined') {
-  document.addEventListener('click', closeLang);
-}
+const showUserMenu = ref(false);
+const scrolled = ref(false);
 
 const initials = computed(() => {
   if (!auth.user?.name) return '?';
-  return auth.user.name
-    .split(' ')
-    .map((w) => w[0])
-    .join('')
-    .toUpperCase()
-    .slice(0, 2);
+  return auth.user.name.split(' ').map((w) => w[0]).join('').toUpperCase().slice(0, 2);
 });
 
-const isStaffUser = computed(() => {
-  return auth.user && (auth.user.role === 'admin' || auth.user.role === 'manager' || auth.user.role === 'staff');
+const isStaffUser = computed(() => ['admin', 'manager', 'staff'].includes(auth.user?.role));
+const cartCount = computed(() => (cart.items || []).reduce((sum, item) => sum + (Number(item.quantity) || 1), 0));
+const wishlistCount = computed(() => (wishlist.items || []).length);
+
+const links = computed(() => [
+  { to: '/', label: t('nav.home'), exact: true },
+  { to: '/products', label: t('nav.products') },
+  { to: '/categories', label: t('nav.categories') },
+  { to: '/promotions', label: t('nav.promotions'), hot: true },
+  ...(isStaffUser.value ? [{ to: '/reports', label: t('nav.reports') }] : []),
+]);
+
+function isActive(link) {
+  return link.exact ? route.path === link.to : route.path.startsWith(link.to);
+}
+
+// Load the cart/wishlist once a user is signed in so the badges are right on every page.
+async function loadCounts() {
+  if (!auth.user) return;
+  try { await Promise.all([fetchCart(), fetchWishlist()]); } catch { /* badges are optional */ }
+}
+watch(() => auth.user?.id, (id) => { if (id) loadCounts(); });
+
+function onDocClick(e) {
+  if (!e.target.closest('.lang-menu')) showLang.value = false;
+  if (!e.target.closest('.user-menu')) showUserMenu.value = false;
+}
+function onScroll() { scrolled.value = window.scrollY > 8; }
+
+onMounted(() => {
+  document.addEventListener('click', onDocClick);
+  window.addEventListener('scroll', onScroll, { passive: true });
+  onScroll();
+  loadCounts();
 });
+onBeforeUnmount(() => {
+  document.removeEventListener('click', onDocClick);
+  window.removeEventListener('scroll', onScroll);
+});
+
+// Close menus whenever the route changes.
+watch(() => route.fullPath, () => { mobileOpen.value = false; showUserMenu.value = false; });
+watch(mobileOpen, (open) => { document.body.style.overflow = open ? 'hidden' : ''; });
 
 function confirmLogout() {
   showLogoutModal.value = true;
   mobileOpen.value = false;
+  showUserMenu.value = false;
 }
 
 async function handleLogout() {
@@ -50,97 +85,132 @@ async function handleLogout() {
 </script>
 
 <template>
-  <header class="site-header">
-    <div class="site-header__inner">
-      <RouterLink class="brand" to="/">
-        <img class="brand__logo" :src="logoUrl" alt="E-Commerce">
-        <span class="brand__copy">
+  <header class="topbar" :class="{ 'topbar--scrolled': scrolled }">
+    <div class="topbar__inner">
+      <RouterLink class="logo" to="/" aria-label="E-Commerce home">
+        <img class="logo__img" :src="logoUrl" alt="">
+        <span class="logo__text">
           <strong>E-Commerce</strong>
+          <small>Fresh picks, every day</small>
         </span>
       </RouterLink>
 
-      <button class="hamburger" :class="{ 'hamburger--open': mobileOpen }" type="button" @click="mobileOpen = !mobileOpen" aria-label="Menu">
-        <span /><span /><span />
-      </button>
-
-      <nav class="nav md:flex hidden">
-        <div class="nav__primary">
-          <RouterLink to="/" class="nav__link" @click="mobileOpen = false">{{ t('nav.home') }}</RouterLink>
-          <RouterLink to="/products" class="nav__link" @click="mobileOpen = false">{{ t('nav.products') }}</RouterLink>
-          <RouterLink to="/promotions" class="nav__link nav__link--hot" @click="mobileOpen = false">{{ t('nav.promotions') }}</RouterLink>
-          <RouterLink v-if="isStaffUser" to="/reports" class="nav__link nav__link--admin" @click="mobileOpen = false">Reports</RouterLink>
-        </div>
-
-        <div v-if="auth.user" class="nav__secondary">
-          <RouterLink to="/cart" class="nav__link" @click="mobileOpen = false">{{ t('nav.cart') }}</RouterLink>
-          <RouterLink to="/wishlist" class="nav__link" @click="mobileOpen = false">{{ t('nav.wishlist') }}</RouterLink>
-          <RouterLink to="/orders" class="nav__link" @click="mobileOpen = false">{{ t('nav.orders') }}</RouterLink>
-        </div>
+      <nav class="links" aria-label="Main">
+        <RouterLink
+          v-for="link in links"
+          :key="link.to"
+          :to="link.to"
+          class="links__item"
+          :class="{ 'is-active': isActive(link), 'links__item--hot': link.hot }"
+        >
+          {{ link.label }}
+          <span v-if="link.hot" class="links__dot" aria-hidden="true" />
+        </RouterLink>
       </nav>
 
-      <div class="nav-actions">
-        <div class="dropdown-wrapper">
-          <button class="btn-lang" type="button" @click="showLang = !showLang" :title="t('nav.language')">
-            {{ locale === 'en' ? 'EN' : 'KH' }}
+      <div class="actions">
+        <div class="lang-menu">
+          <button class="pill-btn" type="button" :aria-label="t('nav.language')" data-tip-pos="bottom" :data-tip="t('nav.language')" @click="showLang = !showLang">
+            <AppIcon name="globe" :size="16" />
+            <span class="pill-btn__txt">{{ locale === 'en' ? 'EN' : 'KH' }}</span>
           </button>
-          <div v-if="showLang" class="dropdown-menu-lang" @click="showLang = false">
-            <button :class="{ active: locale === 'en' }" @click="setLocale('en')">🇬🇧 English</button>
-            <button :class="{ active: locale === 'km' }" @click="setLocale('km')">🇰🇭 ភាសាខ្មែរ</button>
-          </div>
+          <Transition name="pop">
+            <div v-if="showLang" class="menu menu--sm">
+              <button :class="{ 'is-on': locale === 'en' }" @click="setLocale('en'); showLang = false">🇬🇧 English</button>
+              <button :class="{ 'is-on': locale === 'km' }" @click="setLocale('km'); showLang = false">🇰🇭 ភាសាខ្មែរ</button>
+            </div>
+          </Transition>
         </div>
+
         <template v-if="auth.user">
+          <RouterLink to="/wishlist" class="round-btn hide-sm" :aria-label="t('nav.wishlist')" data-tip-pos="bottom" :data-tip="t('nav.wishlist')">
+            <AppIcon name="heart" :size="19" />
+            <span v-if="wishlistCount" class="count count--coral">{{ wishlistCount }}</span>
+          </RouterLink>
+          <RouterLink to="/cart" class="round-btn" :aria-label="t('nav.cart')" data-tip-pos="bottom" :data-tip="t('nav.cart')">
+            <AppIcon name="cart" :size="19" />
+            <span v-if="cartCount" class="count">{{ cartCount > 99 ? '99+' : cartCount }}</span>
+          </RouterLink>
           <NotificationBell />
-          <div class="nav-user">
-            <RouterLink to="/profile" class="nav-user__avatar">
-              <img v-if="auth.user.image_url" :src="auth.user.image_url" :alt="auth.user.name" class="nav-user__img">
-              <span v-else class="nav-user__initials">{{ initials }}</span>
-            </RouterLink>
-            <button class="nav-logout" type="button" @click="confirmLogout" :title="t('nav.logout')">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="18" height="18">
-                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-                <polyline points="16 17 21 12 16 7" />
-                <line x1="21" y1="12" x2="9" y2="12" />
-              </svg>
+
+          <div class="user-menu hide-sm">
+            <button class="avatar" type="button" :aria-expanded="showUserMenu" @click="showUserMenu = !showUserMenu">
+              <img v-if="auth.user.image_url" :src="auth.user.image_url" :alt="auth.user.name">
+              <span v-else>{{ initials }}</span>
             </button>
+            <Transition name="pop">
+              <div v-if="showUserMenu" class="menu">
+                <div class="menu__head">
+                  <strong>{{ auth.user.name }}</strong>
+                  <small>{{ auth.user.email }}</small>
+                </div>
+                <RouterLink to="/profile"><AppIcon name="user" :size="17" /> {{ t('nav.profile') }}</RouterLink>
+                <RouterLink to="/orders"><AppIcon name="package" :size="17" /> {{ t('nav.orders') }}</RouterLink>
+                <RouterLink to="/wishlist"><AppIcon name="heart" :size="17" /> {{ t('nav.wishlist') }}</RouterLink>
+                <RouterLink v-if="isStaffUser" to="/reports"><AppIcon name="chart" :size="17" /> {{ t('nav.reports') }}</RouterLink>
+                <button class="menu__danger" type="button" @click="confirmLogout"><AppIcon name="logout" :size="17" /> {{ t('nav.logout') }}</button>
+              </div>
+            </Transition>
           </div>
         </template>
+
         <template v-else>
-          <RouterLink class="button button--ghost button--sm" to="/login">{{ t('nav.login') }}</RouterLink>
-          <RouterLink class="button button--sm" to="/register">{{ t('nav.register') }}</RouterLink>
+          <RouterLink class="round-btn" to="/login" :aria-label="t('nav.login')" data-tip-pos="bottom" :data-tip="t('nav.login')">
+            <AppIcon name="login" :size="19" />
+          </RouterLink>
+          <RouterLink class="join-btn hide-sm" to="/register" :aria-label="t('nav.register')">
+            <AppIcon name="user-plus" :size="17" />
+            <span>{{ t('nav.register') }}</span>
+          </RouterLink>
         </template>
+
+        <button class="burger" :class="{ 'is-open': mobileOpen }" type="button" aria-label="Menu" :aria-expanded="mobileOpen" @click="mobileOpen = !mobileOpen">
+          <span /><span /><span />
+        </button>
       </div>
     </div>
   </header>
 
-  <nav class="nav-mobile" :class="{ 'nav-mobile--open': mobileOpen }">
-    <div class="nav__primary">
-      <RouterLink to="/" class="nav__link" @click="mobileOpen = false">{{ t('nav.home') }}</RouterLink>
-      <RouterLink to="/products" class="nav__link" @click="mobileOpen = false">{{ t('nav.products') }}</RouterLink>
-      <RouterLink to="/promotions" class="nav__link nav__link--hot" @click="mobileOpen = false">{{ t('nav.promotions') }}</RouterLink>
-      <RouterLink v-if="isStaffUser" to="/reports" class="nav__link nav__link--admin" @click="mobileOpen = false">Reports</RouterLink>
+  <!-- Mobile drawer -->
+  <Transition name="fade">
+    <div v-if="mobileOpen" class="drawer-backdrop" @click="mobileOpen = false" />
+  </Transition>
+  <aside class="drawer" :class="{ 'is-open': mobileOpen }" :aria-hidden="!mobileOpen">
+    <div v-if="auth.user" class="drawer__user">
+      <span class="avatar avatar--lg">
+        <img v-if="auth.user.image_url" :src="auth.user.image_url" :alt="auth.user.name">
+        <span v-else>{{ initials }}</span>
+      </span>
+      <div>
+        <strong>{{ auth.user.name }}</strong>
+        <small>{{ auth.user.email }}</small>
+      </div>
     </div>
 
-    <div v-if="auth.user" class="nav__secondary">
-      <RouterLink to="/cart" class="nav__link" @click="mobileOpen = false">{{ t('nav.cart') }}</RouterLink>
-      <RouterLink to="/wishlist" class="nav__link" @click="mobileOpen = false">{{ t('nav.wishlist') }}</RouterLink>
-      <RouterLink to="/orders" class="nav__link" @click="mobileOpen = false">{{ t('nav.orders') }}</RouterLink>
+    <p class="drawer__label">Shop</p>
+    <RouterLink v-for="link in links" :key="link.to" :to="link.to" class="drawer__link" :class="{ 'is-active': isActive(link) }">
+      {{ link.label }} <span v-if="link.hot" class="tag tag--coral">HOT</span>
+    </RouterLink>
+
+    <template v-if="auth.user">
+      <p class="drawer__label">Account</p>
+      <RouterLink to="/cart" class="drawer__link"><span><AppIcon name="cart" /> {{ t('nav.cart') }}</span> <span v-if="cartCount" class="tag">{{ cartCount }}</span></RouterLink>
+      <RouterLink to="/wishlist" class="drawer__link"><span><AppIcon name="heart" /> {{ t('nav.wishlist') }}</span> <span v-if="wishlistCount" class="tag tag--coral">{{ wishlistCount }}</span></RouterLink>
+      <RouterLink to="/orders" class="drawer__link"><span><AppIcon name="package" /> {{ t('nav.orders') }}</span></RouterLink>
+      <RouterLink to="/profile" class="drawer__link"><span><AppIcon name="user" /> {{ t('nav.profile') }}</span></RouterLink>
+      <button class="drawer__link drawer__link--danger" type="button" @click="confirmLogout"><span><AppIcon name="logout" /> {{ t('nav.logout') }}</span></button>
+    </template>
+    <div v-else class="drawer__auth">
+      <RouterLink class="button button--ghost button--block" to="/login"><AppIcon name="login" /> {{ t('nav.login') }}</RouterLink>
+      <RouterLink class="button button--block" to="/register"><AppIcon name="user-plus" /> {{ t('nav.register') }}</RouterLink>
     </div>
 
-    <div v-if="!auth.user" class="nav__secondary">
-      <RouterLink to="/login" class="nav__link" @click="mobileOpen = false">{{ t('nav.login') }}</RouterLink>
-      <RouterLink to="/register" class="nav__link" @click="mobileOpen = false">{{ t('nav.register') }}</RouterLink>
+    <p class="drawer__label">{{ t('nav.language') }}</p>
+    <div class="drawer__langs">
+      <button class="chip" :class="{ 'chip--active': locale === 'en' }" @click="setLocale('en')">🇬🇧 English</button>
+      <button class="chip" :class="{ 'chip--active': locale === 'km' }" @click="setLocale('km')">🇰🇭 ខ្មែរ</button>
     </div>
-
-    <div class="nav__secondary" style="padding-top:4px;margin-top:4px">
-      <span style="font-size:0.7rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:0.06em;padding:6px 16px 2px">{{ t('nav.language') }}</span>
-      <button class="nav__link" :class="{ 'active-lang': locale === 'en' }" style="width:100%;text-align:left;background:none;border:none;cursor:pointer" @click="setLocale('en'); mobileOpen = false">
-        🇬🇧 English
-      </button>
-      <button class="nav__link" :class="{ 'active-lang': locale === 'km' }" style="width:100%;text-align:left;background:none;border:none;cursor:pointer" @click="setLocale('km'); mobileOpen = false">
-        🇰🇭 ភាសាខ្មែរ
-      </button>
-    </div>
-  </nav>
+  </aside>
 
   <ConfirmModal
     :show="showLogoutModal"
@@ -154,483 +224,304 @@ async function handleLogout() {
 </template>
 
 <style scoped>
-.site-header {
-  width: 100%;
+.topbar {
   position: sticky;
   top: 0;
   z-index: 50;
-  background: linear-gradient(135deg, #064e3b, #16a34a);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(251, 250, 245, 0.78);
+  backdrop-filter: saturate(160%) blur(16px);
+  -webkit-backdrop-filter: saturate(160%) blur(16px);
+  border-bottom: 1px solid transparent;
+  transition: border-color 0.25s ease, box-shadow 0.25s ease, background 0.25s ease;
 }
-
-.site-header__inner {
+.topbar--scrolled {
+  background: rgba(255, 255, 255, 0.88);
+  border-color: var(--line);
+  box-shadow: 0 10px 30px -22px rgba(11, 42, 31, 0.45);
+}
+.topbar__inner {
   display: flex;
   align-items: center;
-  gap: 24px;
-  width: 100%;
-  max-width: 1280px;
+  gap: 20px;
+  width: min(var(--content-width), calc(100% - 40px));
+  height: var(--header-h);
   margin: 0 auto;
-  padding: 0 24px;
-  height: 68px;
 }
 
-.brand {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  text-decoration: none;
-  flex-shrink: 0;
-  background: none !important;
-}
-
-.brand:hover,
-.brand:focus,
-.brand:active,
-.brand:global(.router-link-active),
-.brand:global(.router-link-exact-active) {
-  background: none !important;
-}
-
-.brand__logo {
+/* Logo */
+.logo { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+.logo__img {
   width: 44px;
   height: 44px;
-  border-radius: 50%;
+  border-radius: 14px;
   object-fit: cover;
-  border: 2px solid #fff;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
-}
-
-.brand__copy strong {
-  font-size: 0.92rem;
-  font-weight: 600;
-  color: #fff;
-  letter-spacing: 0.04em;
-}
-
-.hamburger {
-  display: none;
-  flex-direction: column;
-  gap: 5px;
-  background: none;
-  border: none;
-  cursor: pointer;
-  padding: 6px;
-  margin-left: auto;
-  border-radius: 8px;
-  transition: background 0.15s;
-}
-
-.hamburger:hover {
-  background: rgba(255, 255, 255, 0.15);
-}
-
-.hamburger span {
-  display: block;
-  width: 20px;
-  height: 2px;
   background: #fff;
-  border-radius: 2px;
-  transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.2s;
+  box-shadow: 0 0 0 1px var(--line), 0 6px 14px -8px rgba(11, 42, 31, 0.4);
+  transition: transform 0.3s var(--ease);
 }
+.logo:hover .logo__img { transform: rotate(-6deg) scale(1.05); }
+.logo__text { display: grid; line-height: 1.15; }
+.logo__text strong { font-size: 1rem; font-weight: 800; color: var(--ink); letter-spacing: -0.02em; }
+.logo__text small { font-size: 0.72rem; color: var(--muted); font-weight: 500; }
 
-.hamburger--open span:nth-child(1) {
-  transform: rotate(45deg) translate(5px, 5px);
-}
-
-.hamburger--open span:nth-child(2) {
-  opacity: 0;
-}
-
-.hamburger--open span:nth-child(3) {
-  transform: rotate(-45deg) translate(5px, -5px);
-}
-
-.nav {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  flex: 1;
-}
-
-.nav-mobile {
-  display: none;
-}
-
-.nav__primary {
+/* Links */
+.links {
   display: flex;
   align-items: center;
   gap: 2px;
+  margin: 0 auto;
+  padding: 5px;
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.7);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-xs);
 }
-
-.nav__secondary {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  margin-left: auto;
-}
-
-.nav__link {
-  padding: 6px 12px;
-  border-radius: 6px;
-  font-size: 0.88rem;
-  font-weight: 500;
-  color: rgba(255, 255, 255, 0.8);
-  text-decoration: none;
-  transition: color 0.15s, background 0.15s;
-  white-space: nowrap;
-}
-
-.nav__link:hover {
-  color: #fff;
-  background: rgba(255, 255, 255, 0.15);
-}
-
-.nav__link:global(.router-link-exact-active) {
-  color: #fff;
-  background: rgba(255, 255, 255, 0.2);
-  font-weight: 600;
-}
-
-.nav__link--hot {
+.links__item {
   position: relative;
-  color: #fca5a5;
+  padding: 8px 16px;
+  border-radius: var(--radius-pill);
+  font-size: 0.88rem;
+  font-weight: 650;
+  color: var(--muted);
+  white-space: nowrap;
+  transition: color 0.2s ease, background 0.2s ease;
 }
-
-.nav__link--hot::after {
-  content: '';
+.links__item:hover { color: var(--ink); background: var(--stone-100); }
+.links__item.is-active { color: #fff; background: var(--ink); box-shadow: 0 8px 18px -10px rgba(11, 42, 31, 0.7); }
+.links__item--hot { color: #be123c; }
+.links__dot {
   position: absolute;
   top: 6px;
-  right: 6px;
+  right: 8px;
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: #fca5a5;
-  animation: pulse 2s infinite;
+  background: var(--coral);
+  box-shadow: 0 0 0 0 rgba(242, 84, 91, 0.6);
+  animation: ping 1.8s infinite;
 }
+@keyframes ping { 0% { box-shadow: 0 0 0 0 rgba(242, 84, 91, 0.55); } 80%, 100% { box-shadow: 0 0 0 7px rgba(242, 84, 91, 0); } }
 
-@keyframes pulse {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.4; }
-}
-
-.nav__link--hot:hover {
-  background: rgba(255, 255, 255, 0.12);
-  color: #fff;
-}
-
-.active-lang {
-  color: #fff !important;
-  font-weight: 700 !important;
-}
-
-.nav__link--hot:global(.router-link-exact-active) {
-  color: #fff;
-  background: rgba(255, 255, 255, 0.2);
-}
-
-.nav__link--admin {
-  color: #a7f3d0;
-}
-
-.nav-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-shrink: 0;
-}
-
-.nav-user {
-  display: flex;
+/* Actions */
+.actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.pill-btn {
+  display: inline-flex;
   align-items: center;
   gap: 6px;
+  height: 40px;
+  padding: 0 12px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--line);
+  background: #fff;
+  color: var(--ink-2);
+  font-size: 0.78rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: all 0.2s ease;
 }
+.pill-btn:hover { border-color: var(--brand-400); color: var(--brand-700); }
 
-.nav-user__avatar {
+.round-btn {
+  position: relative;
+  display: grid;
+  place-items: center;
   width: 42px;
   height: 42px;
   border-radius: 50%;
-  overflow: hidden;
-  flex: none;
-  border: 2.5px solid rgba(255, 255, 255, 0.6);
-  transition: border-color 0.2s, box-shadow 0.2s;
-  box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+  border: 1px solid var(--line);
+  background: #fff;
+  color: var(--ink);
+  transition: all 0.2s var(--ease);
 }
-
-.nav-user__avatar:hover {
-  border-color: #fff;
-  box-shadow: 0 2px 12px rgba(0,0,0,0.2);
-}
-
-.nav-user__img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.nav-user__initials {
-  width: 100%;
-  height: 100%;
-  display: grid;
-  place-items: center;
-  background: linear-gradient(135deg, #22c55e, #16a34a);
-  color: #fff;
-  font-size: 1rem;
-  font-weight: 700;
-}
-
-.nav-logout {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 42px;
-  height: 42px;
-  border: none;
-  border-radius: 10px;
-  background: transparent;
-  color: rgba(255, 255, 255, 0.7);
-  cursor: pointer;
-  transition: background 0.15s, color 0.15s;
-}
-
-.nav-logout:hover {
-  background: rgba(239, 68, 68, 0.2);
-  color: #fca5a5;
-}
-
-.dropdown-wrapper {
-  position: relative;
-}
-
-.btn-lang {
+.round-btn:hover { border-color: var(--brand-400); color: var(--brand-700); transform: translateY(-1px); box-shadow: var(--shadow-sm); }
+.join-btn {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  width: 36px;
-  height: 30px;
-  border: 1px solid rgba(255, 255, 255, 0.3);
-  border-radius: 6px;
-  background: rgba(255, 255, 255, 0.1);
-  color: rgba(255, 255, 255, 0.8);
-  font-size: 0.7rem;
-  font-weight: 800;
-  cursor: pointer;
-  letter-spacing: 0.04em;
-  transition: all 0.15s;
-  flex-shrink: 0;
-}
-
-.btn-lang:hover {
-  background: rgba(255, 255, 255, 0.2);
+  gap: 8px;
+  height: 42px;
+  padding: 0 16px 0 12px;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(135deg, var(--brand-500), var(--brand-700));
   color: #fff;
-  border-color: rgba(255, 255, 255, 0.5);
+  font-size: 0.85rem;
+  font-weight: 800;
+  box-shadow: var(--shadow-brand);
+  transition: transform 0.2s var(--ease);
 }
-
-.dropdown-menu-lang {
+.join-btn:hover { transform: translateY(-2px); }
+.drawer__link > span:first-child { display: inline-flex; align-items: center; gap: 12px; }
+.round-btn.router-link-active { background: var(--brand-50); border-color: var(--brand-300); color: var(--brand-700); }
+.count {
   position: absolute;
-  top: 100%;
+  top: -4px;
+  right: -4px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-pill);
+  background: var(--brand-600);
+  color: #fff;
+  font-size: 0.66rem;
+  font-weight: 800;
+  border: 2px solid #fff;
+  animation: bump 0.4s var(--ease);
+}
+.count--coral { background: var(--coral); }
+@keyframes bump { 0% { transform: scale(0.4); } 70% { transform: scale(1.15); } 100% { transform: scale(1); } }
+
+.avatar {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 2px solid #fff;
+  background: linear-gradient(135deg, var(--brand-400), var(--brand-700));
+  color: #fff;
+  font-weight: 800;
+  font-size: 0.9rem;
+  cursor: pointer;
+  box-shadow: 0 0 0 1px var(--line), var(--shadow-sm);
+  transition: transform 0.2s var(--ease), box-shadow 0.2s ease;
+}
+.avatar:hover { transform: scale(1.05); box-shadow: 0 0 0 2px var(--brand-300), var(--shadow-sm); }
+.avatar img { width: 100%; height: 100%; object-fit: cover; }
+.avatar--lg { width: 52px; height: 52px; cursor: default; }
+
+/* Dropdown menus */
+.lang-menu, .user-menu { position: relative; }
+.menu {
+  position: absolute;
+  top: calc(100% + 10px);
   right: 0;
-  margin-top: 6px;
-  min-width: 140px;
+  min-width: 230px;
+  padding: 8px;
+  border-radius: var(--radius-lg);
   background: #fff;
   border: 1px solid var(--line);
-  border-radius: 10px;
-  box-shadow: 0 8px 24px rgba(0,0,0,0.1);
-  z-index: 100;
-  overflow: hidden;
+  box-shadow: 0 24px 50px -20px rgba(11, 42, 31, 0.35);
+  z-index: 60;
+  display: grid;
+  gap: 2px;
 }
-
-.dropdown-menu-lang button {
+.menu--sm { min-width: 170px; }
+.menu__head { display: grid; padding: 10px 12px 12px; margin-bottom: 4px; border-bottom: 1px solid var(--line); }
+.menu__head strong { font-size: 0.92rem; }
+.menu__head small { color: var(--muted); font-size: 0.78rem; overflow: hidden; text-overflow: ellipsis; }
+.menu a, .menu button {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   width: 100%;
-  padding: 10px 14px;
-  border: none;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 10px;
   background: none;
-  font-size: 0.85rem;
+  color: var(--ink-2);
+  font-size: 0.88rem;
   font-weight: 600;
-  color: var(--text);
-  cursor: pointer;
   text-align: left;
-  transition: background 0.12s;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
 }
+.menu a:hover, .menu button:hover { background: var(--stone-100); color: var(--ink); }
+.menu .is-on { background: var(--brand-50); color: var(--brand-700); }
+.menu .menu__danger { color: #dc2626; }
+.menu .menu__danger:hover { background: #fef2f2; color: #b91c1c; }
 
-.dropdown-menu-lang button:hover {
-  background: var(--accent-soft);
-}
+.pop-enter-active, .pop-leave-active { transition: opacity 0.18s ease, transform 0.18s var(--ease); }
+.pop-enter-from, .pop-leave-to { opacity: 0; transform: translateY(-6px) scale(0.98); }
 
-.dropdown-menu-lang button.active {
-  background: var(--accent-soft);
-  color: var(--accent);
-}
-
-.nav-actions :deep(.button) {
+/* Burger */
+.burger {
+  display: none;
+  flex-direction: column;
+  justify-content: center;
+  gap: 5px;
+  width: 42px;
+  height: 42px;
+  padding: 0 11px;
+  border-radius: 50%;
+  border: 1px solid var(--line);
   background: #fff;
-  color: #166534;
-  box-shadow: none;
+  cursor: pointer;
 }
+.burger span { display: block; height: 2px; border-radius: 2px; background: var(--ink); transition: transform 0.25s var(--ease), opacity 0.2s; }
+.burger.is-open span:nth-child(1) { transform: translateY(7px) rotate(45deg); }
+.burger.is-open span:nth-child(2) { opacity: 0; }
+.burger.is-open span:nth-child(3) { transform: translateY(-7px) rotate(-45deg); }
 
-.nav-actions :deep(.button--ghost) {
-  background: rgba(255, 255, 255, 0.1);
-  color: #fff;
-  border: 1px solid rgba(255, 255, 255, 0.3);
-  box-shadow: none;
+/* Drawer */
+.drawer-backdrop { position: fixed; inset: 0; z-index: 70; background: rgba(11, 42, 31, 0.4); backdrop-filter: blur(3px); }
+.drawer {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 80;
+  width: min(340px, 88vw);
+  height: 100dvh;
+  padding: calc(22px + env(safe-area-inset-top)) 18px calc(28px + env(safe-area-inset-bottom));
+  overflow-y: auto;
+  background: #fff;
+  box-shadow: -30px 0 60px -30px rgba(11, 42, 31, 0.45);
+  transform: translateX(105%);
+  transition: transform 0.35s var(--ease);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
 }
-
-.nav-actions :deep(.button--ghost:hover) {
-  background: rgba(255, 255, 255, 0.2);
-  border-color: rgba(255, 255, 255, 0.5);
+.drawer.is-open { transform: translateX(0); }
+.drawer__user { display: flex; align-items: center; gap: 12px; padding: 14px; margin-bottom: 6px; border-radius: var(--radius-lg); background: linear-gradient(135deg, var(--brand-50), #fff); border: 1px solid var(--brand-100); }
+.drawer__user div { display: grid; min-width: 0; }
+.drawer__user small { color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
+.drawer__label { margin: 14px 8px 4px; font-size: 0.7rem; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; color: var(--stone-400); }
+.drawer__link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  min-height: 46px;
+  padding: 10px 14px;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  color: var(--ink-2);
+  font-size: 0.98rem;
+  font-weight: 650;
+  text-align: left;
+  cursor: pointer;
 }
+.drawer__link:hover { background: var(--stone-100); }
+.drawer__link.is-active { background: var(--ink); color: #fff; }
+.drawer__link--danger { color: #dc2626; }
+.drawer__auth { display: grid; gap: 10px; margin-top: 12px; }
+.drawer__langs { display: flex; gap: 8px; padding: 0 6px; }
 
-.nav-actions :deep(.button:hover) {
-  transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+.fade-enter-active, .fade-leave-active { transition: opacity 0.25s ease; }
+.fade-enter-from, .fade-leave-to { opacity: 0; }
+
+/* Responsive */
+@media (max-width: 1080px) {
+  .logo__text small { display: none; }
+  .links__item { padding: 8px 12px; }
 }
-
-@media (max-width: 768px) {
-  .hamburger {
-    display: flex;
-    margin-left: 0;
-  }
-
-  .hamburger span {
-    min-height: 2.5px;
-  }
-
-  .site-header__inner {
-    padding: 0 16px;
-    height: 60px;
-    gap: 10px;
-  }
-
-  .brand__logo {
-    width: 38px;
-    height: 38px;
-  }
-
-  .brand__copy strong {
-    font-size: 0.82rem;
-  }
-
-  .nav {
-    display: none;
-  }
-
-  .nav-mobile {
-    display: block;
-    position: fixed;
-    top: 60px;
-    right: 12px;
-    width: min(280px, 80vw);
-    flex-direction: column;
-    align-items: stretch;
-    gap: 0;
-    padding: 16px;
-    background: #fff;
-    transform: translateX(120%);
-    transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-    overflow-y: auto;
-    z-index: 999;
-    border: 1px solid var(--line);
-    border-radius: 16px;
-    box-shadow: 0 16px 48px rgba(0, 0, 0, 0.12);
-    max-height: calc(100vh - 80px);
-  }
-
-  .nav-mobile--open {
-    transform: translateX(0);
-  }
-
-  .nav__primary,
-  .nav__secondary {
-    flex-direction: column;
-    gap: 2px;
-  }
-
-  .nav__secondary {
-    margin-left: 0;
-    margin-top: 8px;
-    padding-top: 8px;
-    border-top: 1px solid var(--line);
-  }
-
-  .nav__link {
-    padding: 14px 16px;
-    font-size: 1rem;
-    min-height: 44px;
-    display: flex;
-    align-items: center;
-    border-radius: 10px;
-  }
-
-  .nav-actions {
-    gap: 4px;
-  }
-
-  .nav-user__avatar {
-    width: 42px;
-    height: 42px;
-  }
-
-  .nav-logout {
-    width: 42px;
-    height: 42px;
-  }
-
-  .nav-mobile .nav__link {
-    color: var(--text);
-  }
-
-  .nav-mobile .nav__link:hover {
-    background: var(--accent-soft);
-    color: var(--text);
-  }
-
-  .nav-mobile .nav__link:global(.router-link-exact-active) {
-    background: var(--accent-soft);
-    color: var(--accent);
-    font-weight: 700;
-  }
-
-  .nav-mobile .nav__link--hot {
-    color: #dc2626;
-  }
-
-  .nav-mobile .nav__link--hot:hover {
-    color: #dc2626;
-  }
-
-  .nav-mobile .nav__link--admin {
-    color: #166534;
-  }
-
-  .nav-mobile .active-lang {
-    color: var(--accent) !important;
-  }
+@media (max-width: 900px) {
+  .links { display: none; }
+  .burger { display: flex; }
+  .actions { margin-left: auto; }
 }
-
-@media (max-width: 380px) {
-  .site-header__inner {
-    padding: 0 12px;
-    gap: 6px;
-  }
-
-  .brand__logo {
-    width: 32px;
-    height: 32px;
-  }
-
-  .brand__copy {
-    display: none;
-  }
-
-  .brand {
-    gap: 0;
-  }
-
-  .nav-actions .button--sm {
-    padding: 6px 10px;
-    font-size: 0.72rem;
-  }
+@media (max-width: 560px) {
+  .topbar__inner { width: calc(100% - 24px); gap: 10px; height: 64px; }
+  .hide-sm { display: none !important; }
+  .logo__text { display: none; }
+  .actions { gap: 6px; }
+  .pill-btn { padding: 0; width: 42px; justify-content: center; }
+  .pill-btn__txt { display: none; }
 }
 </style>

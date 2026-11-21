@@ -147,19 +147,22 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 38px;
-  height: 38px;
-  border: none;
+  width: 42px;
+  height: 42px;
+  border: 1px solid var(--line);
   border-radius: 50%;
-  background: transparent;
-  color: var(--muted);
+  background: #fff;
+  color: var(--ink);
   cursor: pointer;
-  transition: background 0.2s, color 0.2s;
+  transition: all 0.2s var(--ease);
 }
 
-.notif__btn:hover {
-  background: var(--accent-soft);
-  color: var(--accent);
+.notif__btn:hover,
+.notif--open .notif__btn {
+  border-color: var(--brand-400);
+  background: var(--brand-50);
+  color: var(--brand-700);
+  transform: translateY(-1px);
 }
 
 .notif__icon {

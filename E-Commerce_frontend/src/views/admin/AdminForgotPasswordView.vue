@@ -55,11 +55,11 @@ async function handleSubmit() {
 </script>
 
 <template>
-  <div class="min-h-screen bg-gradient-to-br from-[#1e293b] to-[#0f172a] flex items-center justify-center p-4 sm:p-6 lg:p-8 font-['Poppins']">
+  <div class="min-h-screen bg-gradient-to-br from-[#1e293b] to-[#0f172a] flex items-center justify-center p-4 sm:p-6 lg:p-8">
     <div class="fixed top-0 left-0 w-[500px] h-[500px] rounded-full bg-white/[0.03] -translate-x-1/4 -translate-y-1/4 pointer-events-none"></div>
     <div class="fixed bottom-0 right-0 w-[600px] h-[600px] rounded-full bg-white/[0.02] translate-x-1/3 translate-y-1/3 pointer-events-none"></div>
 
-    <div class="w-full max-w-[560px] bg-white rounded-[20px] shadow-2xl overflow-hidden animate-slideUp">
+    <div class="w-full max-w-[560px] bg-white rounded-[28px] shadow-2xl overflow-hidden animate-slideUp">
       <div class="p-8 lg:p-12 xl:p-16 flex flex-col items-center text-center">
         <div class="w-16 h-16 bg-gradient-to-br from-[#1e293b] to-[#334155] rounded-full flex items-center justify-center shadow-lg mb-6">
           <svg class="w-8 h-8 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -72,14 +72,14 @@ async function handleSubmit() {
           Enter your admin email and we'll send you a reset link.
         </p>
 
-        <div v-if="successMessage" class="mt-6 w-full p-4 bg-emerald-50 border border-emerald-200 rounded-[14px] text-sm text-emerald-700 font-medium text-center animate-fadeIn">
+        <div v-if="successMessage" class="mt-6 w-full p-4 bg-emerald-50 border border-emerald-200 rounded-[16px] text-sm text-emerald-700 font-medium text-center animate-fadeIn">
           <svg class="w-5 h-5 inline-block mr-2 -mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
             <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 1 1-18 0 9 9 0 0 1 18 0z" />
           </svg>
           {{ successMessage }}
         </div>
 
-        <div v-if="errorMessage" class="mt-6 w-full p-4 bg-red-50 border border-red-200 rounded-[14px] text-sm text-red-600 font-medium text-center animate-fadeIn">
+        <div v-if="errorMessage" class="mt-6 w-full p-4 bg-red-50 border border-red-200 rounded-[16px] text-sm text-red-600 font-medium text-center animate-fadeIn">
           <svg class="w-5 h-5 inline-block mr-2 -mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
             <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4m0 4h.01M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z" />
           </svg>
@@ -96,14 +96,14 @@ async function handleSubmit() {
                 </svg>
               </span>
               <input v-model="email" type="email" placeholder="Enter admin email"
-                class="w-full h-[55px] pl-12 pr-4 border border-gray-200 rounded-[14px] text-[#1E293B] placeholder-gray-400 outline-none transition-all duration-300 focus:border-[#1e293b] focus:ring-4 focus:ring-[#1e293b]/10 bg-white text-[15px]"
+                class="w-full h-[55px] pl-12 pr-4 border border-gray-200 rounded-[16px] text-[#1E293B] placeholder-gray-400 outline-none transition-all duration-300 focus:border-[#1e293b] focus:ring-4 focus:ring-[#1e293b]/10 bg-white text-[15px]"
                 :class="{ 'border-red-300 focus:border-red-500 focus:ring-red-500/10': emailError }">
             </div>
             <p v-if="emailError" class="mt-1.5 text-sm text-red-500 font-medium text-left animate-fadeIn">{{ emailError }}</p>
           </div>
 
           <button type="submit" :disabled="isLoading || !isFormValid"
-            class="w-full h-[52px] bg-gradient-to-r from-[#1e293b] to-[#334155] hover:from-[#334155] hover:to-[#475569] rounded-[14px] text-white font-semibold text-[15px] tracking-wide shadow-[0_4px_20px_-4px_rgba(30,41,59,0.4)] transition-all duration-300 hover:shadow-[0_8px_30px_-4px_rgba(30,41,59,0.5)] hover:-translate-y-0.5 active:translate-y-0 active:shadow-[0_2px_10px_-4px_rgba(30,41,59,0.4)] disabled:opacity-60 disabled:cursor-not-allowed disabled:hover:translate-y-0 disabled:hover:shadow-[0_4px_20px_-4px_rgba(30,41,59,0.4)] flex items-center justify-center gap-2">
+            class="w-full h-[52px] bg-gradient-to-r from-[#1e293b] to-[#334155] hover:from-[#334155] hover:to-[#475569] rounded-[16px] text-white font-semibold text-[15px] tracking-wide shadow-[0_4px_20px_-4px_rgba(30,41,59,0.4)] transition-all duration-300 hover:shadow-[0_8px_30px_-4px_rgba(30,41,59,0.5)] hover:-translate-y-0.5 active:translate-y-0 active:shadow-[0_2px_10px_-4px_rgba(30,41,59,0.4)] disabled:opacity-60 disabled:cursor-not-allowed disabled:hover:translate-y-0 disabled:hover:shadow-[0_4px_20px_-4px_rgba(30,41,59,0.4)] flex items-center justify-center gap-2">
             <svg v-if="isLoading" class="animate-spin h-5 w-5" viewBox="0 0 24 24" fill="none">
               <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />
               <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />

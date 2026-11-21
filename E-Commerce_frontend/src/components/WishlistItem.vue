@@ -1,32 +1,47 @@
 <script setup>
+import { computed } from 'vue';
 import { formatCurrency } from '@/utils/format';
 
-defineProps({
+const props = defineProps({
   item: { type: Object, default: null },
 });
 
 const emit = defineEmits(['add-to-cart', 'remove']);
+
+const product = computed(() => props.item?.product ?? {});
+const outOfStock = computed(() => product.value.stock !== undefined && Number(product.value.stock) < 1);
+const price = computed(() => (product.value.has_discount ? product.value.discount_price : product.value.price));
 </script>
 
 <template>
-  <article class="line-item">
-    <img v-if="item?.product?.image" :src="item.product.image" :alt="item.product.name" class="line-item__image" loading="lazy">
-    <div class="line-item__body">
-      <div>
-        <h3>{{ item?.product?.name ?? 'Wishlist Item' }}</h3>
-        <p>{{ formatCurrency(item?.product?.price) }}</p>
-      </div>
-      <div class="line-item__controls">
-        <button class="wish-cart-btn" type="button" @click="emit('add-to-cart', item)" title="Add to cart">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="16" height="16">
-            <circle cx="9" cy="21" r="1" /><circle cx="20" cy="21" r="1" />
-            <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6" />
-          </svg>
-        </button>
-        <button class="wish-del-btn" type="button" @click="emit('remove', item)" title="Remove">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="16" height="16">
-            <polyline points="3 6 5 6 21 6" /><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
-          </svg>
+  <article class="wi">
+    <RouterLink :to="{ name: 'product-detail', params: { id: product.id } }" class="wi__media">
+      <img v-if="product.image" :src="product.image" :alt="product.name" loading="lazy">
+      <span v-else class="wi__empty">🛍️</span>
+      <span v-if="outOfStock" class="tag tag--dark wi__oos">Sold out</span>
+    </RouterLink>
+
+    <button class="wi__remove" type="button" aria-label="Remove from wishlist" data-tip="Remove" @click="emit('remove', item)">
+      <AppIcon name="heart" :size="17" filled />
+    </button>
+
+    <div class="wi__body">
+      <span class="wi__cat">{{ product.category?.name ?? 'Saved item' }}</span>
+      <RouterLink :to="{ name: 'product-detail', params: { id: product.id } }" class="wi__name">{{ product.name ?? 'Wishlist item' }}</RouterLink>
+      <div class="wi__foot">
+        <p class="wi__price">
+          <strong :class="{ sale: product.has_discount }">{{ formatCurrency(price) }}</strong>
+          <s v-if="product.has_discount">{{ formatCurrency(product.price) }}</s>
+        </p>
+        <button
+          class="icon-btn icon-btn--dark"
+          type="button"
+          :disabled="outOfStock"
+          :aria-label="outOfStock ? 'Out of stock' : 'Move to cart'"
+          :data-tip="outOfStock ? 'Sold out' : 'Move to cart'"
+          @click="emit('add-to-cart', item)"
+        >
+          <AppIcon name="cart-plus" :size="18" />
         </button>
       </div>
     </div>
@@ -34,50 +49,48 @@ const emit = defineEmits(['add-to-cart', 'remove']);
 </template>
 
 <style scoped>
-.wish-cart-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 24px;
-  border: 0;
-  border-radius: 6px;
-  background: linear-gradient(135deg, #22c55e, #16a34a);
-  color: #fff;
-  cursor: pointer;
-  transition: opacity 0.2s, transform 0.15s;
-  box-shadow: 0 4px 12px -4px rgba(34, 197, 94, 0.4);
-}
-
-.wish-cart-btn:hover {
-  opacity: 0.9;
-  transform: translateY(-1px);
-}
-
-.wish-cart-btn:active {
-  transform: translateY(0) scale(0.95);
-}
-
-.wish-del-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 24px;
+.wi {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  background: #fff;
   border: 1px solid var(--line);
-  border-radius: 6px;
-  background: transparent;
-  color: #ef4444;
+  box-shadow: var(--shadow-xs);
+  transition: transform 0.3s var(--ease), box-shadow 0.3s var(--ease);
+  animation: fadeUp 0.4s var(--ease) both;
+}
+.wi:hover { transform: translateY(-4px); box-shadow: var(--shadow-md); }
+.wi__media { position: relative; display: block; aspect-ratio: 1 / 0.85; margin: 8px 8px 0; border-radius: 14px; overflow: hidden; background: var(--brand-50); }
+.wi__media img { width: 100%; height: 100%; object-fit: cover; transition: transform 0.5s var(--ease); }
+.wi:hover .wi__media img { transform: scale(1.06); }
+.wi__empty { display: grid; place-items: center; height: 100%; font-size: 2.6rem; }
+.wi__oos { position: absolute; left: 10px; top: 10px; }
+.wi__remove {
+  position: absolute;
+  top: 18px;
+  right: 18px;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+  color: var(--coral);
   cursor: pointer;
-  transition: background 0.2s, border-color 0.2s;
+  box-shadow: 0 8px 16px -8px rgba(11, 42, 31, 0.4);
+  transition: transform 0.2s var(--ease);
 }
-
-.wish-del-btn:hover {
-  background: rgba(239, 68, 68, 0.08);
-  border-color: #ef4444;
-}
-
-.wish-del-btn:active {
-  transform: scale(0.95);
-}
+.wi__remove:hover { transform: scale(1.1) rotate(-8deg); }
+.wi__body { display: grid; gap: 4px; padding: 14px 16px 16px; }
+.wi__cat { font-size: 0.68rem; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: var(--brand-600); }
+.wi__name { font-weight: 750; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wi__name:hover { color: var(--brand-700); }
+.wi__foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; }
+.wi__price { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; margin: 0; }
+.wi__price strong { font-size: 1.2rem; font-weight: 800; }
+.wi__price strong.sale { color: #e11d48; }
+.wi__price s { color: var(--stone-400); font-size: 0.85rem; }
 </style>

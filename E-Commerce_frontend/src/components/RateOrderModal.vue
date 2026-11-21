@@ -89,7 +89,8 @@ function close() {
       <div v-if="show" class="modal-overlay" @click.self="close">
         <div class="modal" role="dialog" aria-modal="true">
           <div class="modal__header">
-            <h3 class="modal__title">Rate your products</h3>
+            <span class="modal__emoji">⭐</span>
+            <h3 class="modal__title">How did we do?</h3>
             <p class="modal__subtitle">
               How would you rate the products from order #{{ order?.id }}?
             </p>
@@ -170,181 +171,58 @@ function close() {
 .modal-overlay {
   position: fixed;
   inset: 0;
-  z-index: 1000;
+  z-index: 200;
   display: grid;
   place-items: center;
-  background: rgba(0, 0, 0, 0.4);
-  backdrop-filter: blur(4px);
   padding: 16px;
+  background: rgba(11, 42, 31, 0.45);
+  backdrop-filter: blur(6px);
 }
-
 .modal {
-  width: min(520px, calc(100% - 32px));
-  max-height: 85vh;
   display: flex;
   flex-direction: column;
-  border-radius: var(--radius-xl);
-  background: #fff;
-  box-shadow: 0 32px 60px rgba(0, 0, 0, 0.18);
+  width: min(560px, 100%);
+  max-height: min(86vh, 760px);
   overflow: hidden;
+  border-radius: 28px;
+  background: #fff;
+  box-shadow: 0 40px 90px -30px rgba(11, 42, 31, 0.55);
 }
+.modal__header { padding: 26px 26px 18px; text-align: center; background: linear-gradient(180deg, var(--sun-soft), #fff); }
+.modal__emoji { display: inline-grid; place-items: center; width: 58px; height: 58px; margin-bottom: 10px; border-radius: 20px; background: #fff; font-size: 1.8rem; box-shadow: var(--shadow-sm); transform: rotate(-6deg); }
+.modal__title { margin: 0; font-size: 1.35rem; font-weight: 800; }
+.modal__subtitle { margin: 6px 0 0; color: var(--muted); }
+.modal__body { display: grid; gap: 12px; padding: 6px 22px 18px; overflow-y: auto; }
 
-.modal__header {
-  padding: 28px 28px 0;
-}
-
-.modal__title {
-  margin: 0 0 4px;
-  font-size: 1.25rem;
-}
-
-.modal__subtitle {
-  margin: 0 0 16px;
-  color: var(--muted);
-  font-size: 0.88rem;
-}
-
-.modal__body {
-  padding: 0 28px 16px;
-  overflow-y: auto;
-  flex: 1;
-}
-
-.modal__footer {
-  display: flex;
-  gap: 10px;
-  justify-content: flex-end;
-  padding: 16px 28px;
-  border-top: 1px solid var(--line);
-}
-
-.modal__error {
-  color: #dc2626;
-  font-size: 0.85rem;
-  margin-top: 12px;
-}
-
-/* ─── Rate Item ─── */
-.rate-item {
-  display: flex;
-  gap: 14px;
-  padding: 14px 0;
-  border-bottom: 1px solid var(--line);
-}
-
-.rate-item:last-child {
-  border-bottom: none;
-}
-
-.rate-item__img {
-  width: 56px;
-  height: 56px;
-  border-radius: 12px;
-  object-fit: cover;
-  background: var(--accent-soft);
-  flex-shrink: 0;
-}
-
-.rate-item__img--placeholder {
-  display: grid;
-  place-items: center;
-  color: var(--line-strong);
-}
-
-.rate-item__img--placeholder svg {
-  width: 22px;
-  height: 22px;
-}
-
-.rate-item__content {
-  flex: 1;
-  min-width: 0;
-}
-
-.rate-item__name {
-  margin: 0 0 2px;
-  font-weight: 600;
-  font-size: 0.92rem;
-}
-
-.rate-item__price {
-  margin: 0 0 8px;
-  font-size: 0.82rem;
-  color: var(--muted);
-}
-
-.rate-item__stars {
-  display: flex;
-  gap: 4px;
-  margin-bottom: 8px;
-}
-
-.star-btn {
-  cursor: pointer;
-  color: var(--line-strong);
-  transition: color 0.15s, transform 0.15s;
-  display: inline-flex;
-}
-
-.star-btn:hover {
-  transform: scale(1.15);
-}
-
-.star-btn.active {
-  color: #f59e0b;
-}
-
+.rate-item { display: grid; grid-template-columns: 64px 1fr; gap: 14px; padding: 14px; border-radius: 20px; background: var(--bg-soft); border: 1px solid var(--line); }
+.rate-item__img { width: 64px; height: 64px; border-radius: 16px; object-fit: cover; }
+.rate-item__img--placeholder { display: grid; place-items: center; background: #fff; color: var(--stone-400); }
+.rate-item__img--placeholder svg { width: 28px; height: 28px; }
+.rate-item__content { display: grid; gap: 4px; min-width: 0; }
+.rate-item__name { margin: 0; font-weight: 750; }
+.rate-item__price { margin: 0; color: var(--muted); font-size: 0.85rem; }
+.rate-item__stars { display: flex; gap: 2px; margin: 4px 0; }
+.star-btn { display: inline-grid; cursor: pointer; color: var(--stone-200); transition: transform 0.15s var(--ease), color 0.15s ease; }
+.star-btn svg { width: 28px; height: 28px; }
+.star-btn:hover { transform: scale(1.18); color: #fcd34d; }
+.star-btn.active { color: var(--sun); }
 .rate-item__comment {
   width: 100%;
-  padding: 8px 12px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  font-family: inherit;
-  font-size: 0.85rem;
+  padding: 10px 12px;
+  border: 1.5px solid var(--line);
+  border-radius: 14px;
+  background: #fff;
+  font-size: 0.88rem;
   resize: vertical;
-  background: var(--accent-soft);
-  box-sizing: border-box;
-  min-height: 52px;
-}
-
-.rate-item__comment:focus {
   outline: none;
-  border-color: var(--accent);
 }
+.rate-item__comment:focus { border-color: var(--brand-500); box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.14); }
+.modal__error { padding: 10px 14px; border-radius: 14px; background: #fef2f2; color: #b91c1c; font-weight: 600; font-size: 0.88rem; }
+.modal__footer { display: grid; grid-template-columns: 1fr 1.4fr; gap: 10px; padding: 16px 22px 22px; border-top: 1px solid var(--line); }
+.modal__footer .button { width: 100%; }
 
-/* ─── Transitions ─── */
-.modal-enter-active,
-.modal-leave-active {
-  transition: opacity 0.2s ease;
-}
-
-.modal-enter-active .modal,
-.modal-leave-active .modal {
-  transition: transform 0.2s ease;
-}
-
-.modal-enter-from,
-.modal-leave-to {
-  opacity: 0;
-}
-
-.modal-enter-from .modal {
-  transform: scale(0.95) translateY(8px);
-}
-
-.modal-leave-to .modal {
-  transform: scale(0.95) translateY(8px);
-}
-
-@media (max-width: 640px) {
-  .modal__header {
-    padding: 20px 20px 0;
-  }
-  .modal__body {
-    padding: 0 20px 12px;
-  }
-  .modal__footer {
-    padding: 12px 20px;
-  }
-}
+.modal-enter-active, .modal-leave-active { transition: opacity 0.25s ease; }
+.modal-enter-active .modal, .modal-leave-active .modal { transition: transform 0.3s var(--ease), opacity 0.25s ease; }
+.modal-enter-from, .modal-leave-to { opacity: 0; }
+.modal-enter-from .modal, .modal-leave-to .modal { transform: translateY(16px) scale(0.96); opacity: 0; }
 </style>

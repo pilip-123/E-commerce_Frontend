@@ -5,23 +5,21 @@ import { useAuth } from '@/stores/auth';
 const auth = useAuth();
 
 const images = [
-  { src: new URL('@/components/images/Orange.jpg', import.meta.url).href, alt: 'Orange' },
-  { src: new URL('@/components/images/Pheech.jpg', import.meta.url).href, alt: 'Pheech' },
-  { src: new URL('@/components/images/Kulean.jpg', import.meta.url).href, alt: 'Kulean' },
-  { src: new URL('@/components/images/Mengo.jpg', import.meta.url).href, alt: 'Mengo' },
-  { src: new URL('@/components/images/TraBak.jpg', import.meta.url).href, alt: 'TraBak' },
-  { src: new URL('@/components/images/Melone.jpg', import.meta.url).href, alt: 'Melone' },
+  { src: new URL('@/components/images/Orange.jpg', import.meta.url).href, alt: 'Orange', emoji: '🍊' },
+  { src: new URL('@/components/images/Pheech.jpg', import.meta.url).href, alt: 'Peach', emoji: '🍑' },
+  { src: new URL('@/components/images/Kulean.jpg', import.meta.url).href, alt: 'Lychee', emoji: '🍒' },
+  { src: new URL('@/components/images/Mengo.jpg', import.meta.url).href, alt: 'Mango', emoji: '🥭' },
+  { src: new URL('@/components/images/TraBak.jpg', import.meta.url).href, alt: 'Guava', emoji: '🍐' },
+  { src: new URL('@/components/images/Melone.jpg', import.meta.url).href, alt: 'Melon', emoji: '🍈' },
 ];
 
 const currentIndex = ref(0);
 let intervalId = null;
 
-const currentImage = computed(() => images[currentIndex.value]);
-
 function startSlideshow() {
   intervalId = setInterval(() => {
     currentIndex.value = (currentIndex.value + 1) % images.length;
-  }, 4000);
+  }, 4500);
 }
 
 function goToSlide(index) {
@@ -30,272 +28,283 @@ function goToSlide(index) {
   startSlideshow();
 }
 
-onMounted(() => {
-  startSlideshow();
-});
+onMounted(startSlideshow);
+onUnmounted(() => clearInterval(intervalId));
 
-onUnmounted(() => {
-  clearInterval(intervalId);
-});
-
-const greeting = computed(() => {
-  if (auth.user) {
-    return `Welcome back, ${auth.user.name || auth.user.email}`;
-  }
-  return null;
-});
+const firstName = computed(() => (auth.user?.name || '').split(' ')[0]);
+const current = computed(() => images[currentIndex.value]);
 </script>
 
 <template>
-  <section class="hero-banner">
-    <div class="hero-banner__slides">
-      <div
-        v-for="(image, index) in images"
-        :key="index"
-        class="hero-banner__slide"
-        :class="{ 'hero-banner__slide--active': index === currentIndex }"
-      >
-        <img :src="image.src" :alt="image.alt" class="hero-banner__img" />
-      </div>
-    </div>
-
-    <div class="hero-banner__overlay" />
-
-    <div class="hero-banner__inner">
-      <div class="hero-banner__left">
-        <span class="hero-banner__cart-icon">
-          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="9" cy="21" r="1" />
-            <circle cx="20" cy="21" r="1" />
-            <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6" />
-          </svg>
+  <section class="welcome">
+    <div class="welcome__inner">
+      <div class="copy">
+        <span class="hello reveal">
+          <span class="hello__dot" />
+          {{ firstName ? `Welcome back, ${firstName} 👋` : 'Fresh picks, just for you' }}
         </span>
 
-        <p v-if="greeting" class="hero-banner__greeting">{{ greeting }}</p>
+        <h1 class="reveal reveal-1">
+          Shop fresh.<br>
+          <span class="text-gradient">Grow your day.</span>
+        </h1>
+        <p class="lead reveal reveal-2">
+          Quality products at great prices. Add to your cart in a tap, save favourites to your wishlist
+          and follow every order from checkout to delivery.
+        </p>
 
-        <h1 class="hero-banner__title">Custom E-Commerce Platform</h1>
-        <p class="hero-banner__subtitle">Built for Your Business Growth</p>
-
-        <div class="hero-banner__actions">
-          <RouterLink class="hero-banner__btn hero-banner__btn--primary" to="/products">Get Started</RouterLink>
-          <RouterLink class="hero-banner__btn hero-banner__btn--ghost" to="/about">Learn More</RouterLink>
+        <div class="cta reveal reveal-3">
+          <RouterLink class="button button--lg" to="/products">
+            Start shopping
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 5l7 7-7 7" /></svg>
+          </RouterLink>
+          <RouterLink class="button button--ghost button--lg" to="/promotions"><AppIcon name="tag" /> See deals</RouterLink>
         </div>
+
+        <ul class="perks reveal reveal-4">
+          <li><span>🛒</span> Quick checkout</li>
+          <li><span>❤️</span> Wishlist</li>
+          <li><span>📦</span> Order tracking</li>
+        </ul>
       </div>
 
-      <div class="hero-banner__right" />
-    </div>
+      <div class="visual reveal reveal-2">
+        <div class="blob" aria-hidden="true" />
+        <div class="frame">
+          <TransitionGroup name="slide">
+            <img
+              v-for="(image, index) in images"
+              v-show="index === currentIndex"
+              :key="image.src"
+              :src="image.src"
+              :alt="image.alt"
+              class="frame__img"
+            >
+          </TransitionGroup>
+          <div class="frame__shade" />
+          <div class="frame__caption">
+            <span class="frame__emoji">{{ current.emoji }}</span>
+            <div>
+              <small>Featured today</small>
+              <strong>{{ current.alt }}</strong>
+            </div>
+          </div>
+        </div>
 
-    <div class="hero-banner__dots">
-      <button
-        v-for="(image, index) in images"
-        :key="index"
-        class="hero-banner__dot"
-        :class="{ 'hero-banner__dot--active': index === currentIndex }"
-        @click="goToSlide(index)"
-      />
+        <div class="float float--a">
+          <span>⭐</span>
+          <div><strong>Rated &amp; reviewed</strong><small>by real shoppers</small></div>
+        </div>
+        <div class="float float--b">
+          <span>🏷️</span>
+          <div><strong>Hot deals</strong><small>in Promotions</small></div>
+        </div>
+
+        <div class="thumbs" role="tablist" aria-label="Choose slide">
+          <button
+            v-for="(image, index) in images"
+            :key="index"
+            class="thumbs__btn"
+            :class="{ 'is-active': index === currentIndex }"
+            type="button"
+            :aria-label="`Show ${image.alt}`"
+            @click="goToSlide(index)"
+          >
+            <img :src="image.src" alt="">
+          </button>
+        </div>
+      </div>
     </div>
   </section>
 </template>
 
 <style scoped>
-.hero-banner {
+.welcome {
   position: relative;
-  width: 100vw;
-  margin-left: calc(-50vw + 50%);
-  margin-top: 0;
-  border-radius: 0;
   overflow: hidden;
-  height: 70vh;
-  min-height: 480px;
-  max-height: 700px;
+  padding: clamp(28px, 5vw, 64px) 0 clamp(36px, 5vw, 56px);
+  background:
+    radial-gradient(800px 380px at 80% 20%, rgba(16, 185, 129, 0.16), transparent 60%),
+    radial-gradient(600px 300px at 10% 90%, rgba(245, 158, 11, 0.12), transparent 60%);
 }
-
-.hero-banner__slides {
-  position: absolute;
-  inset: 0;
-}
-
-.hero-banner__slide {
-  position: absolute;
-  inset: 0;
-  opacity: 0;
-  transition: opacity 0.8s ease-in-out;
-}
-
-.hero-banner__slide--active {
-  opacity: 1;
-}
-
-.hero-banner__img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-}
-
-.hero-banner__overlay {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(135deg, rgba(6, 78, 59, 0.75) 0%, rgba(22, 163, 74, 0.55) 100%);
-  z-index: 1;
-}
-
-.hero-banner__inner {
-  position: relative;
+.welcome__inner {
   display: grid;
-  grid-template-columns: 1fr 1.2fr;
-  gap: 40px;
+  grid-template-columns: 1.05fr 1fr;
   align-items: center;
-  padding: 56px 0;
-  width: min(var(--content-width), calc(100% - 32px));
+  gap: clamp(28px, 5vw, 64px);
+  width: min(var(--content-width), calc(100% - 40px));
   margin: 0 auto;
-  height: 100%;
-  z-index: 2;
 }
 
-.hero-banner__left {
-  display: grid;
-  gap: 12px;
-}
-
-.hero-banner__cart-icon {
-  display: inline-grid;
-  place-items: center;
-  width: 52px;
-  height: 52px;
-  border-radius: 14px;
-  background: rgba(255, 255, 255, 0.12);
-  backdrop-filter: blur(4px);
-  color: #fff;
-  margin-bottom: 4px;
-}
-
-.hero-banner__greeting {
-  margin: 0;
-  font-size: 0.85rem;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: rgba(255, 255, 255, 0.7);
-}
-
-.hero-banner__title {
-  margin: 0;
-  font-size: clamp(2rem, 4vw, 3.2rem);
-  font-weight: 900;
-  line-height: 1.05;
-  color: #fff;
-  letter-spacing: -0.02em;
-}
-
-.hero-banner__subtitle {
-  margin: 0;
-  font-size: clamp(1rem, 2vw, 1.2rem);
-  color: rgba(255, 255, 255, 0.75);
-  max-width: 38ch;
-  line-height: 1.5;
-}
-
-.hero-banner__actions {
-  margin-top: 12px;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-}
-
-.hero-banner__btn {
+/* Copy */
+.hello {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  padding: 13px 26px;
-  border-radius: 999px;
-  font-weight: 700;
-  font-size: 0.92rem;
-  transition: transform 0.2s ease, box-shadow 0.2s ease;
-  cursor: pointer;
-}
-
-.hero-banner__btn:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
-}
-
-.hero-banner__btn--primary {
+  gap: 10px;
+  padding: 7px 14px 7px 10px;
+  border-radius: var(--radius-pill);
   background: #fff;
-  color: #166534;
-  border: 0;
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-xs);
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--ink-2);
 }
-
-.hero-banner__btn--ghost {
-  background: rgba(255, 255, 255, 0.1);
-  backdrop-filter: blur(4px);
-  color: #fff;
-  border: 1px solid rgba(255, 255, 255, 0.25);
+.hello__dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--brand-500);
+  box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.2);
 }
-
-.hero-banner__right {
-  position: relative;
+h1 {
+  margin: 18px 0 0;
+  font-size: clamp(2.4rem, 5.6vw, 4.2rem);
+  font-weight: 800;
+  line-height: 1.02;
+  letter-spacing: -0.045em;
+}
+.lead {
+  margin: 18px 0 0;
+  max-width: 50ch;
+  font-size: clamp(1rem, 1.4vw, 1.1rem);
+  line-height: 1.7;
+  color: var(--muted);
+}
+.cta { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
+.perks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 22px;
+  margin: 28px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.88rem;
+  font-weight: 650;
+  color: var(--ink-2);
+}
+.perks li { display: inline-flex; align-items: center; gap: 8px; }
+.perks span {
   display: grid;
   place-items: center;
-  height: 100%;
-  min-height: 280px;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: #fff;
+  border: 1px solid var(--line);
 }
 
-.hero-banner__dots {
+/* Visual */
+.visual { position: relative; padding: 18px 18px 64px; }
+.blob {
   position: absolute;
-  bottom: 24px;
+  inset: 0 6% 40px 10%;
+  border-radius: 46% 54% 42% 58% / 52% 44% 56% 48%;
+  background: linear-gradient(140deg, var(--brand-200), var(--sun-soft));
+  filter: blur(2px);
+  animation: morph 14s ease-in-out infinite;
+}
+@keyframes morph {
+  0%, 100% { border-radius: 46% 54% 42% 58% / 52% 44% 56% 48%; transform: rotate(0deg); }
+  50% { border-radius: 58% 42% 55% 45% / 44% 58% 42% 56%; transform: rotate(6deg); }
+}
+.frame {
+  position: relative;
+  aspect-ratio: 4 / 3.4;
+  border-radius: 34px;
+  overflow: hidden;
+  background: var(--brand-100);
+  border: 6px solid #fff;
+  box-shadow: 0 40px 80px -30px rgba(11, 42, 31, 0.45);
+  transform: rotate(-1.5deg);
+}
+.frame__img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.frame__shade { position: absolute; inset: 0; background: linear-gradient(180deg, transparent 55%, rgba(11, 42, 31, 0.55)); }
+.frame__caption {
+  position: absolute;
+  left: 18px;
+  bottom: 18px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px 10px 10px;
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(8px);
+}
+.frame__emoji { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--sun-soft); font-size: 1.3rem; }
+.frame__caption small { display: block; font-size: 0.7rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; }
+.frame__caption strong { font-size: 1rem; color: var(--ink); }
+
+.slide-enter-active, .slide-leave-active { transition: opacity 0.9s ease, transform 1.2s var(--ease); }
+.slide-enter-from { opacity: 0; transform: scale(1.08); }
+.slide-leave-to { opacity: 0; }
+
+.float {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 20px 40px -18px rgba(11, 42, 31, 0.4);
+  border: 1px solid var(--line);
+  animation: floaty 5s ease-in-out infinite;
+}
+.float span { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 12px; background: var(--brand-50); font-size: 1.1rem; }
+.float strong { display: block; font-size: 0.85rem; color: var(--ink); }
+.float small { font-size: 0.72rem; color: var(--muted); }
+.float--a { top: 0; right: 0; }
+.float--b { left: -14px; top: 44%; animation-delay: -2.5s; }
+.float--b span { background: var(--coral-soft); }
+
+.thumbs {
+  position: absolute;
   left: 50%;
+  bottom: 6px;
   transform: translateX(-50%);
   display: flex;
-  gap: 10px;
-  z-index: 3;
-}
-
-.hero-banner__dot {
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  border: 2px solid rgba(255, 255, 255, 0.6);
-  background: transparent;
-  cursor: pointer;
-  transition: all 0.3s ease;
-  padding: 0;
-}
-
-.hero-banner__dot--active {
+  gap: 8px;
+  padding: 6px;
+  border-radius: var(--radius-pill);
   background: #fff;
-  border-color: #fff;
-  transform: scale(1.2);
+  box-shadow: var(--shadow-md);
+  border: 1px solid var(--line);
 }
-
-@media (max-width: 1024px) {
-  .hero-banner {
-    margin-top: -24px;
-  }
-
-  .hero-banner__inner {
-    grid-template-columns: 1fr;
-    padding: 36px 28px;
-    gap: 32px;
-  }
-
-  .hero-banner__right {
-    min-height: 260px;
-  }
+.thumbs__btn {
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 2px solid transparent;
+  cursor: pointer;
+  opacity: 0.55;
+  transition: all 0.25s var(--ease);
 }
+.thumbs__btn img { width: 100%; height: 100%; object-fit: cover; }
+.thumbs__btn:hover { opacity: 0.9; }
+.thumbs__btn.is-active { opacity: 1; border-color: var(--brand-500); transform: scale(1.12); }
 
-@media (max-width: 640px) {
-  .hero-banner {
-    margin-top: -20px;
-    min-height: 400px;
-  }
-
-  .hero-banner__inner {
-    padding: 24px 20px;
-  }
-
-  .hero-banner__right {
-    min-height: 0;
-  }
+@media (max-width: 960px) {
+  .float--b { display: none; }
+  .perks { gap: 8px 14px; }
+}
+@media (max-width: 760px) {
+  .welcome__inner { grid-template-columns: 1fr; }
+  .visual { max-width: 520px; margin: 0 auto; width: 100%; }
+}
+@media (max-width: 560px) {
+  .welcome { padding-top: 20px; }
+  .welcome__inner { width: calc(100% - 24px); gap: 18px; }
+  h1 { margin-top: 14px; }
+  .lead { margin-top: 12px; font-size: 0.95rem; }
+  .cta { gap: 8px; margin-top: 20px; flex-wrap: nowrap; }
+  .cta .button--lg { padding: 13px 18px; font-size: 0.92rem; }
+  .perks { display: none; }
+  .float { display: none; }
+  .visual { padding: 6px 4px 60px; }
+  .thumbs__btn { width: 32px; height: 32px; }
 }
 </style>

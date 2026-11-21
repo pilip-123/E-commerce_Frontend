@@ -3,6 +3,7 @@ import './assets/main.css'
 import { createApp } from 'vue'
 import App from './App.vue'
 import router from './router'
+import AppIcon from './components/AppIcon.vue'
 import { fetchCurrentUser, useAuth, persistAuth } from './stores/auth'
 
 async function bootstrap() {
@@ -37,6 +38,7 @@ async function bootstrap() {
 
   const app = createApp(App)
   app.use(router)
+  app.component('AppIcon', AppIcon)
 
   await router.isReady()
   app.mount('#app')
