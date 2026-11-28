@@ -2,6 +2,7 @@
 import { computed, onMounted, reactive, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import CartItem from '@/components/CartItem.vue';
+import ConfirmModal from '@/components/ConfirmModal.vue';
 import ProductCard from '@/components/ProductCard.vue';
 import { formatCurrency } from '@/utils/format';
 import api from '@/api/axios';
@@ -106,7 +107,7 @@ async function increase(item) {
 
 async function decrease(item) {
   if (item.quantity <= 1) {
-    await removeCartItem(item.id);
+    askRemove(item);
     return;
   }
 
@@ -114,7 +115,23 @@ async function decrease(item) {
 }
 
 async function handleRemove(item) {
-  await removeCartItem(item.id);
+  askRemove(item);
+}
+
+// Ask before removing anything.
+const pendingRemove = ref(null);
+const removing = ref(false);
+function askRemove(item) { pendingRemove.value = item; }
+async function confirmRemove() {
+  const item = pendingRemove.value;
+  if (!item) return;
+  removing.value = true;
+  try {
+    await removeCartItem(item.id);
+  } finally {
+    removing.value = false;
+    pendingRemove.value = null;
+  }
 }
 
 async function handleAddToCart(product) {
@@ -274,6 +291,17 @@ function removeDiscount() {
         />
       </div>
     </section>
+    <ConfirmModal
+      :show="!!pendingRemove"
+      title="Remove from cart?"
+      :message="`Remove ${pendingRemove?.product?.name ?? 'this item'} from your cart?`"
+      confirm-text="Remove"
+      cancel-text="Keep it"
+      :loading="removing"
+      danger
+      @confirm="confirmRemove"
+      @cancel="pendingRemove = null"
+    />
   </div>
 </template>
 

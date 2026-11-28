@@ -1,6 +1,7 @@
 <script setup>
 import { onMounted, ref } from 'vue';
 import WishlistItem from '@/components/WishlistItem.vue';
+import ConfirmModal from '@/components/ConfirmModal.vue';
 import { addToCart } from '@/stores/cart';
 import { fetchWishlist, removeWishlistItem, useWishlist } from '@/stores/wishlist';
 import { useLocale } from '@/composables/useLocale';
@@ -29,9 +30,25 @@ async function handleAddToCart(item) {
   }
 }
 
-async function handleRemove(item) {
-  await removeWishlistItem(item.id);
-  showToast('💔 Removed from wishlist');
+function handleRemove(item) {
+  askRemove(item);
+}
+
+// Ask before removing anything.
+const pendingRemove = ref(null);
+const removing = ref(false);
+function askRemove(item) { pendingRemove.value = item; }
+async function confirmRemove() {
+  const item = pendingRemove.value;
+  if (!item) return;
+  removing.value = true;
+  try {
+    await removeWishlistItem(item.id);
+    showToast('💔 Removed from wishlist');
+  } finally {
+    removing.value = false;
+    pendingRemove.value = null;
+  }
 }
 </script>
 
@@ -75,6 +92,17 @@ async function handleRemove(item) {
     <Transition name="toast">
       <div v-if="toast" class="toast" role="status">{{ toast }}</div>
     </Transition>
+    <ConfirmModal
+      :show="!!pendingRemove"
+      title="Remove from wishlist?"
+      :message="`Remove ${pendingRemove?.product?.name ?? 'this item'} from your wishlist?`"
+      confirm-text="Remove"
+      cancel-text="Keep it"
+      :loading="removing"
+      danger
+      @confirm="confirmRemove"
+      @cancel="pendingRemove = null"
+    />
   </div>
 </template>
 
